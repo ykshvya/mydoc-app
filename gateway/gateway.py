@@ -1289,9 +1289,8 @@ def expo_manifest(platform):
          "createdAt": created.strftime("%Y-%m-%dT%H:%M:%S.") + f"{created.microsecond // 1000:03d}Z",
          "runtimeVersion": f"exposdk:{conf.get('sdkVersion', '')}",
          "launchAsset": launch, "assets": assets, "metadata": {},
-         # как у манифеста сервера разработки Expo CLI: так его гарантированно понимает Expo Go
+         # поля как у опубликованного обновления; без expoGo — иначе Expo Go считает проект сервером разработки
          "extra": {"eas": {}, "expoClient": {**conf, "hostUri": CFG.public_url.split("://", 1)[-1] + "/expo"},
-                   "expoGo": {"mainModuleName": "index", "packagerOpts": {"dev": False}},
                    "scopeKey": "@anonymous/mydoc-mobile-" + str(uuid.uuid5(uuid.NAMESPACE_DNS, "mydoc-mobile"))}}
     _expo_cache[platform] = m
     return m
