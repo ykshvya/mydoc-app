@@ -5,6 +5,6 @@ need_python; need_node; setup_app
 free_port 8080; free_port 8090
 echo "Собираю веб-версию (1–3 минуты)..."
 bash "$ROOT/app/build_web.sh" || { echo "Сборка не удалась — пришлите текст ошибки выше."; pause_exit; }
-( sleep 3; open "http://localhost:8080/jury" ) &
+( sleep 3; open "http://localhost:8080/" ) &
 DEMO_MODE=1 WEB_DIR="$ROOT/web" python3 start_demo.py
 pause_exit 0

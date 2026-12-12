@@ -430,7 +430,9 @@ class DemoStand(unittest.TestCase):
         self.assertNotIn(b"top secret", r.read())
 
     def test_jury_page(self):
-        with urllib.request.urlopen(BASE + "/jury") as r:
+        with urllib.request.urlopen(BASE + "/jury") as r:  # ведёт сразу в приложение
+            self.assertIn("id=root", r.read().decode())
+        with urllib.request.urlopen(BASE + "/about") as r:
             page = r.read().decode()
         self.assertIn("Открыть приложение", page)
         self.assertNotIn("{{APK}}", page)

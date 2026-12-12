@@ -1564,7 +1564,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(f["blob"])
                 return
-            if path == "/jury" and method == "GET":
+            if path == "/jury" and method == "GET" and CFG.web_dir:
+                # по ссылке для жюри — сразу в приложение; описание проекта осталось на /about
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            if path in ("/about", "/jury") and method == "GET":
                 return self._html(200, jury_page())
             if method == "GET" and not path.startswith("/v1/"):
                 full = web_file(path)
@@ -1572,7 +1579,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._static(full)
                 if path == "/":
                     self.send_response(302)
-                    self.send_header("Location", "/jury")
+                    self.send_header("Location", "/about")
                     self.send_header("Content-Length", "0")
                     self.end_headers()
                     return
