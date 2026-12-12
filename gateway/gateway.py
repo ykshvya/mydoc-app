@@ -1282,14 +1282,16 @@ def expo_manifest(platform):
 
     launch, bundle = asset(fm["bundle"], "js", launch=True)
     assets = [asset(x["path"], x["ext"])[0] for x in fm.get("assets", [])]
-    created = dt.datetime.fromtimestamp(os.path.getmtime(os.path.join(CFG.expo_dir, fm["bundle"])), dt.timezone.utc)
     import uuid
+    created = dt.datetime.fromtimestamp(os.path.getmtime(os.path.join(CFG.expo_dir, fm["bundle"])), dt.timezone.utc)
     m = {"id": str(uuid.uuid5(uuid.NAMESPACE_URL, launch["hash"])),
          "createdAt": created.isoformat().replace("+00:00", "Z"),
          "runtimeVersion": f"exposdk:{conf.get('sdkVersion', '')}",
          "launchAsset": launch, "assets": assets, "metadata": {},
-         "extra": {"expoClient": {**conf, "hostUri": CFG.public_url.split("://", 1)[-1] + "/expo"},
-                   "scopeKey": "@lirve/mydoc-mobile"}}
+         # как у манифеста сервера разработки Expo CLI: так его гарантированно понимает Expo Go
+         "extra": {"eas": {}, "expoClient": {**conf, "hostUri": CFG.public_url.split("://", 1)[-1] + "/expo"},
+                   "expoGo": {"mainModuleName": "index", "packagerOpts": {"dev": False}},
+                   "scopeKey": "@anonymous/mydoc-mobile-" + str(uuid.uuid5(uuid.NAMESPACE_DNS, "mydoc-mobile"))}}
     _expo_cache[platform] = m
     return m
 
@@ -1574,15 +1576,25 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def _expo_manifest(self):
-        plat = (self.headers.get("expo-platform") or "").lower()
+        # без заголовка платформы Expo CLI считает запрос iOS — делаем так же
+        plat = (self.headers.get("expo-platform") or "ios").lower()
         if plat not in ("ios", "android") or not expo_ready():
             raise HttpError(404, "not_found", "Пакет для Expo Go не найден")
-        raw = json.dumps(expo_manifest(plat), ensure_ascii=False).encode()
-        accept = self.headers.get("Accept") or ""
+        manifest = json.dumps(expo_manifest(plat), ensure_ascii=False).encode()
+        accept = (self.headers.get("Accept") or "").lower()
+        if "multipart/mixed" in accept:  # Expo Go просит multipart первым — отвечаем, как сервер разработки
+            boundary = "formdata-" + secrets.token_hex(8)
+            raw = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"manifest\"\r\n"
+                   f"Content-Type: application/json\r\n\r\n").encode() + manifest + f"\r\n--{boundary}--\r\n".encode()
+            ctype = f"multipart/mixed; boundary={boundary}"
+        elif "expo+json" in accept:
+            raw, ctype = manifest, "application/expo+json"
+        else:
+            raw, ctype = manifest, "application/json"
         self.send_response(200)
-        self.send_header("Content-Type", "application/expo+json" if "expo+json" in accept or not accept else "application/json")
+        self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(raw)))
-        self.send_header("expo-protocol-version", "1")
+        self.send_header("expo-protocol-version", "0")
         self.send_header("expo-sfv-version", "0")
         self.send_header("Cache-Control", "private, max-age=0")
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -1704,6 +1716,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._html(200, jury_page())
             if method == "GET" and not path.startswith("/v1/"):
                 full = web_file(path)
+                if not full and path.startswith("/assets/") and CFG.expo_dir:
+                    full = safe_join(CFG.expo_dir, path)  # ресурсы пакета Expo Go (шрифты иконок)
                 if full:
                     return self._static(full)
                 if path == "/":

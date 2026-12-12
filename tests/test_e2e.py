@@ -463,9 +463,9 @@ class ExpoGoAndApk(unittest.TestCase):
         import hashlib
         req = urllib.request.Request(BASE + "/expo", headers={
             "expo-platform": "ios", "expo-protocol-version": "1",
-            "accept": "application/expo+json;q=0.9, application/json;q=0.8, multipart/mixed"})
+            "accept": "application/expo+json;q=0.9, application/json;q=0.8"})
         with urllib.request.urlopen(req) as r:
-            self.assertEqual(r.headers["expo-protocol-version"], "1")
+            self.assertEqual(r.headers["expo-protocol-version"], "0")
             self.assertEqual(r.headers["expo-sfv-version"], "0")
             self.assertIn("application/expo+json", r.headers["Content-Type"])
             m = json.loads(r.read())
@@ -475,9 +475,21 @@ class ExpoGoAndApk(unittest.TestCase):
         self.assertEqual(m["launchAsset"]["hash"], base64.urlsafe_b64encode(hashlib.sha256(body).digest()).decode().rstrip("="))
         self.assertEqual(m["assets"][0]["fileExtension"], ".ttf")
 
+    def test_manifest_multipart_like_dev_server(self):
+        req = urllib.request.Request(BASE + "/expo", headers={"expo-platform": "ios", "accept": "multipart/mixed,application/expo+json,application/json"})
+        with urllib.request.urlopen(req) as r:
+            self.assertTrue(r.headers["Content-Type"].startswith("multipart/mixed; boundary="))
+            body = r.read().decode()
+        self.assertIn('name="manifest"', body)
+        self.assertIn('"launchAsset"', body)
+
     def test_manifest_requires_platform(self):
-        st, _ = call("GET", "/expo")
-        self.assertEqual(st, 404)
+        req = urllib.request.Request(BASE + "/expo", headers={"expo-platform": "web"})
+        try:
+            urllib.request.urlopen(req)
+            self.fail("web не поддерживается")
+        except urllib.error.HTTPError as e:
+            self.assertEqual(e.code, 404)
         st, _ = call("GET", "/expo/metadata.json")  # служебные файлы не отдаются
         self.assertEqual(st, 404)
 
