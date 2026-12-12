@@ -1,4 +1,19 @@
-# MyDoc Mobile — единое приложение для пациентов и врачей
+# MyDoc Mobile — мобильное приложение для пациентов и врачей
+
+## Проверка на телефоне
+
+| Платформа | Как открыть |
+|---|---|
+| **Android** | Скачать APK: https://mydoc-demo.onrender.com/download/mydoc.apk (или файл [`downloads/mydoc.apk`](downloads/mydoc.apk) в этом репозитории) |
+| **iOS (Expo Go)** | Установите Expo Go из App Store и откройте `exps://mydoc-demo.onrender.com/expo` или наведите камеру iPhone на QR-код ниже |
+| Все ссылки и QR-код | https://mydoc-demo.onrender.com/install |
+
+<img src="docs/qr-ios-expo-go.png" width="220" alt="QR-код для запуска в Expo Go">
+
+На экране входа нажмите «Войти как пациент» или «Войти как врач»: для каждого проверяющего создаётся своя карта пациента.
+Постоянные тестовые учётки: пациент `+7 701 000 00 01` / `patient123`, врач `+7 702 000 00 01` / `doctor123`.
+Приложение работает с сервером круглосуточно, компьютер разработчика включённым держать не нужно.
+
 
 Прототип для хакатона: одно приложение iOS/Android (React Native + TypeScript, Expo) для всех клиник MyDoc
 и шлюз безопасности между приложением и API MyDoc.

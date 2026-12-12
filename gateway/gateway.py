@@ -1306,6 +1306,8 @@ def install_page():
                f'<p class="sub">{os.path.getsize(apk) // (1024 * 1024)} МБ. При установке разрешите «установку из этого источника».</p>'
                if apk else '<p class="sub">APK собирается. Загляните через 20 минут или откройте веб-версию.</p>')
     ios = (f'<a class="btn" href="{html.escape(exps)}">Открыть в Expo Go</a>'
+           f'<img src="/qr-ios.png" alt="QR-код для Expo Go" width="220" height="220" style="display:block;margin:14px auto 0">'
+           f'<p class="sub">На компьютере: наведите камеру iPhone на QR-код.</p>'
            f'<p class="sub">Сначала установите Expo Go из App Store, затем нажмите кнопку на iPhone. '
            f'Или в Expo Go: Enter URL manually → <code>{html.escape(exps)}</code></p>'
            if expo_ready() else '<p class="sub">Пакет для Expo Go готовится. Пока откройте веб-версию.</p>')
@@ -1675,6 +1677,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path in ("/install", "/android", "/ios") and method == "GET":
                 return self._html(200, install_page())
+            if path == "/qr-ios.png" and method == "GET":
+                return self._static(os.path.join(HERE, "qr-ios.png"))
             if path == "/download/mydoc.apk" and method == "GET":
                 f = apk_file()
                 if not f:
