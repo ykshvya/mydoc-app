@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyDoc Mobile — проверка проекта</title>
+<style>
+  :root { --ink:#0E1A2B; --sub:#5B6577; --line:#E3E7EE; --bg:#F2F4F8; --p:#2340D9; --pd:#1A2FA8; --ps:#EAEDFF; --ok:#0B8F6F; --oks:#DFF5EE; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  .top { background: linear-gradient(150deg, #3352F2, #1C31B0); color: #fff; padding: 56px 20px 64px; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  .mark { width: 48px; height: 48px; border-radius: 15px; background: #fff; color: var(--p); font-size: 32px; font-weight: 800; display: flex; align-items: center; justify-content: center; line-height: 1; }
+  h1 { font-size: clamp(34px, 6vw, 48px); letter-spacing: -1.5px; margin: 18px 0 8px; line-height: 1.05; }
+  .lead { font-size: 18px; opacity: .85; max-width: 560px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: 52px; padding: 0 24px; border-radius: 16px; font-weight: 700; font-size: 16px; text-decoration: none; }
+  .btn.main { background: #fff; color: var(--p); }
+  .btn.ghost { background: rgba(255,255,255,.14); color: #fff; }
+  .btn.off { opacity: .55; }
+  .btn:focus-visible { outline: 3px solid #FFD166; outline-offset: 2px; }
+  main { margin-top: -28px; padding: 0 20px 60px; }
+  .card { background: #fff; border-radius: 22px; padding: 24px; margin-bottom: 14px; }
+  h2 { font-size: 21px; letter-spacing: -.3px; margin-bottom: 12px; }
+  ol { padding-left: 22px; }
+  ol li { margin: 8px 0; padding-left: 4px; }
+  p + p { margin-top: 8px; }
+  .sub { color: var(--sub); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .tile { background: var(--bg); border-radius: 16px; padding: 16px; }
+  .tile b { display: block; margin-bottom: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  td, th { text-align: left; padding: 10px 8px 10px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--sub); font-weight: 600; font-size: 13px; border-top: 0; }
+  code { background: var(--ps); color: var(--pd); padding: 2px 7px; border-radius: 7px; font-size: 14px; white-space: nowrap; }
+  .note { background: var(--oks); color: var(--ok); border-radius: 14px; padding: 12px 14px; font-weight: 600; font-size: 15px; margin-top: 14px; }
+  @media (max-width: 560px) {
+    table, tbody, tr, td { display: block; width: 100%; }
+    tr:first-child { display: none; }
+    tr { border-top: 1px solid var(--line); padding: 10px 0; }
+    td { border: 0; padding: 2px 0; }
+    td:first-child { font-weight: 600; }
+  }
+  footer { text-align: center; color: var(--sub); font-size: 14px; padding: 10px 20px 40px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="mark" aria-hidden="true">+</div>
+    <h1>MyDoc Mobile</h1>
+    <p class="lead">Одно приложение для пациентов и врачей всех клиник на MyDoc. Работает через API МИС, без двойного ввода.</p>
+    <div class="actions">
+      <a class="btn main" href="/">Открыть приложение</a>
+      {{APK}}
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <section class="card">
+      <h2>Проверка за 5 минут</h2>
+      <ol>
+        <li>Нажмите <b>«Открыть приложение»</b>: подойдёт телефон или компьютер, устанавливать ничего не нужно.</li>
+        <li>На экране входа, в блоке «Демо-вход для проверки», нажмите <b>«Войти как пациент»</b>. Для вас создастся своя карта пациента в двух тестовых клиниках и запись к терапевту.</li>
+        <li>Откройте запись, заполните <b>анкету перед приёмом</b>, оплатите (оплата эмулируется), запишитесь ещё раз через «Записаться».</li>
+        <li>В профиле откройте <b>«Входящие WhatsApp»</b>: там пароль и сообщения, которые пациент получил бы в WhatsApp.</li>
+        <li>Выйдите (Профиль → Выйти) и нажмите <b>«Войти как врач»</b>. В расписании найдите свою запись: ответы анкеты уже в протоколе. Подпишите протокол.</li>
+        <li>Снова войдите пациентом (номер и пароль — во входящих WhatsApp): заключение врача появилось в медкарте.</li>
+      </ol>
+      <p class="note">Каждый проверяющий получает отдельную карту пациента, поэтому вы не видите чужих записей и не мешаете друг другу.</p>
+    </section>
+
+    <section class="card">
+      <h2>Что внутри</h2>
+      <div class="grid">
+        <div class="tile"><b>Пациент</b><span class="sub">Запись и перенос, талон, анкета, оплата, заключения, анализы и снимки.</span></div>
+        <div class="tile"><b>Врач</b><span class="sub">Расписание, карточка пациента, протокол по шаблону с подписью и печатью.</span></div>
+        <div class="tile"><b>Две клиники</b><span class="sub">Данные не смешиваются: своя карта, свои записи, свой токен МИС.</span></div>
+        <div class="tile"><b>Безопасность</b><span class="sub">Токен МИС только на сервере, защита от перебора, ротация сессий, журнал доступа.</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Постоянные тестовые учётные записи</h2>
+      <table>
+        <tr><th>Роль</th><th>Номер</th><th>Пароль</th></tr>
+        <tr><td>Пациент, две клиники</td><td><code>+7 701 000 00 01</code></td><td><code>patient123</code></td></tr>
+        <tr><td>Врач-терапевт</td><td><code>+7 702 000 00 01</code></td><td><code>doctor123</code></td></tr>
+        <tr><td>Врач УЗИ и пациент другой клиники</td><td><code>+7 702 000 00 02</code></td><td><code>doctor123</code></td></tr>
+      </table>
+      <p class="sub" style="margin-top:12px">Эти учётные записи общие для всех проверяющих. Для спокойной проверки удобнее демо-вход.</p>
+    </section>
+
+    <section class="card">
+      <h2>Что эмулируется на стенде</h2>
+      <p>МИС MyDoc здесь работает в виде эмулятора с теми же методами API, что в документации <code>api.my-doc.kz</code>. С настоящим тестовым API шлюз работает без изменений кода, нужен только токен клиники.</p>
+      <p>WhatsApp (Green API) и Kaspi эмулируются: сообщения видны в приложении, оплата проходит на тестовой странице.</p>
+      <p class="sub">Первое открытие после простоя может занять до минуты: бесплатный сервер просыпается.</p>
+    </section>
+  </div>
+</main>
+<footer>LIRVÉ Studio · хакатон MyDoc 2026</footer>
+</body>
+</html>

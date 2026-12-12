@@ -1,0 +1,20 @@
+# Render Blueprint: New → Blueprint → выбрать этот репозиторий.
+services:
+  - type: web
+    name: mydoc-demo
+    runtime: docker
+    plan: free
+    region: frankfurt          # ближайший к Казахстану регион; на стенде только вымышленные данные
+    healthCheckPath: /v1/health
+    autoDeploy: true
+    envVars:
+      - key: DEMO_MODE
+        value: "1"
+      - key: ADMIN_ALLOW_REMOTE
+        value: "1"
+      - key: ADMIN_KEY
+        generateValue: true    # ключ админки МИС-эмулятора: смотреть в Environment на Render
+      - key: OTP_SECRET
+        generateValue: true
+      - key: APK_URL
+        sync: false            # ссылка на APK после сборки EAS; можно оставить пустой

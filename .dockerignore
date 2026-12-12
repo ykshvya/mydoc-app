@@ -1,0 +1,8 @@
+.git
+**/node_modules
+mydoc-mobile
+web
+**/.env
+**/*.sqlite3*
+**/__pycache__
+*.zip

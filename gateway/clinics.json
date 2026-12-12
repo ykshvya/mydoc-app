@@ -1,0 +1,24 @@
+{
+  "clinics": [
+    {
+      "id": "c1",
+      "name": "Тестовая клиника «Север»",
+      "token_env": "MYDOC_TOKEN_C1",
+      "cancel_before_hours": 2,
+      "country_id": 1,
+      "source": 1,
+      "cash_by_branch": {"1": 1, "2": 2},
+      "addresses": {"1": "ул. Тестовая, 1", "2": "ул. Демо, 15"}
+    },
+    {
+      "id": "c2",
+      "name": "Тестовая клиника «Юг»",
+      "token_env": "MYDOC_TOKEN_C2",
+      "cancel_before_hours": 24,
+      "country_id": 1,
+      "source": 1,
+      "cash_by_branch": {"3": 3},
+      "addresses": {"3": "пр. Примерный, 7"}
+    }
+  ]
+}
