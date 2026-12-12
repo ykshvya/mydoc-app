@@ -1285,7 +1285,8 @@ def expo_manifest(platform):
     import uuid
     created = dt.datetime.fromtimestamp(os.path.getmtime(os.path.join(CFG.expo_dir, fm["bundle"])), dt.timezone.utc)
     m = {"id": str(uuid.uuid5(uuid.NAMESPACE_URL, launch["hash"])),
-         "createdAt": created.isoformat().replace("+00:00", "Z"),
+         # строго как Date.toISOString(): миллисекунды, а не микросекунды — iOS-клиент разбирает дату жёстко
+         "createdAt": created.strftime("%Y-%m-%dT%H:%M:%S.") + f"{created.microsecond // 1000:03d}Z",
          "runtimeVersion": f"exposdk:{conf.get('sdkVersion', '')}",
          "launchAsset": launch, "assets": assets, "metadata": {},
          # как у манифеста сервера разработки Expo CLI: так его гарантированно понимает Expo Go

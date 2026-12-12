@@ -470,6 +470,7 @@ class ExpoGoAndApk(unittest.TestCase):
             self.assertIn("application/expo+json", r.headers["Content-Type"])
             m = json.loads(r.read())
         self.assertEqual(m["runtimeVersion"], "exposdk:58.0.0")
+        self.assertRegex(m["createdAt"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$")
         self.assertEqual(m["extra"]["expoClient"]["sdkVersion"], "58.0.0")
         body = urllib.request.urlopen(m["launchAsset"]["url"].replace(gateway.CFG.public_url, BASE)).read()
         self.assertEqual(m["launchAsset"]["hash"], base64.urlsafe_b64encode(hashlib.sha256(body).digest()).decode().rstrip("="))
