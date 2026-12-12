@@ -109,6 +109,8 @@ class Config:
         # за облачным балансировщиком реальный адрес клиента — в X-Forwarded-For
         self.trust_proxy = os.environ.get("TRUST_PROXY", "0") == "1"
         self.web_dir = os.environ.get("WEB_DIR", "")
+        self.expo_dir = os.environ.get("EXPO_DIR", "")            # пакет для Expo Go (app/build_expo_go.sh)
+        self.downloads_dir = os.environ.get("DOWNLOADS_DIR", "")  # mydoc.apk из GitHub Actions
         self.clients = {}
         for cid, c in self.clinics.items():
             token = os.environ.get(c["token_env"], "")
@@ -1236,6 +1238,90 @@ pre{{white-space:pre-wrap;font-size:11px}}h1 small{{font-size:13px;color:#888;fo
 
 # ======================= маршрутизация =======================
 
+# ======================= Expo Go и APK =======================
+# Expo Go открывает самостоятельно размещённый проект по ссылке exps://<стенд>/expo:
+# запрашивает манифест по протоколу expo-updates, затем JS-пакет и ресурсы. Подпись не нужна.
+
+_expo_cache = {}
+
+
+def b64url_sha256(data):
+    return base64.urlsafe_b64encode(hashlib.sha256(data).digest()).decode().rstrip("=")
+
+
+def safe_join(root, rel):
+    root = os.path.realpath(root)
+    full = os.path.realpath(os.path.join(root, rel.lstrip("/")))
+    return full if full.startswith(root + os.sep) and os.path.isfile(full) else None
+
+
+def expo_ready():
+    return bool(CFG.expo_dir) and os.path.isfile(os.path.join(CFG.expo_dir, "metadata.json")) \
+        and os.path.isfile(os.path.join(CFG.expo_dir, "expoConfig.json"))
+
+
+def expo_manifest(platform):
+    if platform in _expo_cache:
+        return _expo_cache[platform]
+    with open(os.path.join(CFG.expo_dir, "metadata.json"), encoding="utf-8") as f:
+        meta = json.load(f)
+    with open(os.path.join(CFG.expo_dir, "expoConfig.json"), encoding="utf-8") as f:
+        conf = json.load(f)
+    fm = meta["fileMetadata"][platform]
+    base = CFG.public_url + "/expo/"
+
+    def asset(rel, ext, launch=False):
+        with open(os.path.join(CFG.expo_dir, rel), "rb") as fh:
+            data = fh.read()
+        a = {"hash": b64url_sha256(data), "key": hashlib.md5(data).hexdigest(),  # noqa: S324 — ключ, не защита
+             "contentType": "application/javascript" if launch else WEB_TYPES.get("." + ext, "application/octet-stream"),
+             "url": base + rel.replace(os.sep, "/")}
+        if not launch:
+            a["fileExtension"] = "." + ext
+        return a, data
+
+    launch, bundle = asset(fm["bundle"], "js", launch=True)
+    assets = [asset(x["path"], x["ext"])[0] for x in fm.get("assets", [])]
+    created = dt.datetime.fromtimestamp(os.path.getmtime(os.path.join(CFG.expo_dir, fm["bundle"])), dt.timezone.utc)
+    import uuid
+    m = {"id": str(uuid.uuid5(uuid.NAMESPACE_URL, launch["hash"])),
+         "createdAt": created.isoformat().replace("+00:00", "Z"),
+         "runtimeVersion": f"exposdk:{conf.get('sdkVersion', '')}",
+         "launchAsset": launch, "assets": assets, "metadata": {},
+         "extra": {"expoClient": {**conf, "hostUri": CFG.public_url.split("://", 1)[-1] + "/expo"},
+                   "scopeKey": "@lirve/mydoc-mobile"}}
+    _expo_cache[platform] = m
+    return m
+
+
+def apk_file():
+    return safe_join(CFG.downloads_dir, "mydoc.apk") if CFG.downloads_dir else None
+
+
+def install_page():
+    host = CFG.public_url.split("://", 1)[-1]
+    exps = f"exps://{host}/expo"
+    apk = apk_file()
+    android = ('<a class="btn" href="/download/mydoc.apk">Скачать APK для Android</a>'
+               f'<p class="sub">{os.path.getsize(apk) // (1024 * 1024)} МБ. При установке разрешите «установку из этого источника».</p>'
+               if apk else '<p class="sub">APK собирается. Загляните через 20 минут или откройте веб-версию.</p>')
+    ios = (f'<a class="btn" href="{html.escape(exps)}">Открыть в Expo Go</a>'
+           f'<p class="sub">Сначала установите Expo Go из App Store, затем нажмите кнопку на iPhone. '
+           f'Или в Expo Go: Enter URL manually → <code>{html.escape(exps)}</code></p>'
+           if expo_ready() else '<p class="sub">Пакет для Expo Go готовится. Пока откройте веб-версию.</p>')
+    return f"""<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>
+<title>MyDoc — установить</title><style>
+body{{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;background:#F2F4F8;color:#0E1A2B;margin:0;padding:32px 20px;line-height:1.5}}
+.w{{max-width:520px;margin:0 auto}}h1{{font-size:32px;letter-spacing:-1px;margin:0 0 20px}}
+.c{{background:#fff;border-radius:22px;padding:22px;margin-bottom:14px}}h2{{font-size:19px;margin:0 0 12px}}
+.btn{{display:flex;align-items:center;justify-content:center;height:52px;border-radius:16px;background:#2340D9;color:#fff;font-weight:700;text-decoration:none}}
+.btn.g{{background:#EAEDFF;color:#1A2FA8}}.sub{{color:#5B6577;font-size:14px;margin:10px 0 0}}code{{background:#EAEDFF;padding:2px 6px;border-radius:6px;word-break:break-all}}
+</style><div class=w><h1>MyDoc Mobile</h1>
+<div class=c><h2>Android</h2>{android}</div>
+<div class=c><h2>iPhone</h2>{ios}</div>
+<div class=c><h2>Любой телефон или компьютер</h2><a class="btn g" href="/">Открыть веб-версию</a></div></div></html>"""
+
+
 # ======================= демо-стенд для жюри =======================
 # Включается только при DEMO_MODE=1. Каждый проверяющий получает свою карту пациента,
 # поэтому люди не мешают друг другу и не делят один пароль.
@@ -1253,7 +1339,8 @@ def need_demo():
 
 
 def r_public_config(ctx):
-    return {"demo": CFG.demo, "apk_url": CFG.apk_url or None}
+    return {"demo": CFG.demo, "apk_url": CFG.apk_url or ("/download/mydoc.apk" if apk_file() else None),
+            "expo_go": expo_ready()}
 
 
 def demo_identity():
@@ -1353,8 +1440,7 @@ def r_demo_inbox(ctx):
 def jury_page():
     with open(os.path.join(HERE, "jury.html"), encoding="utf-8") as f:
         page = f.read()
-    apk = (f'<a class="btn ghost" href="{html.escape(CFG.apk_url)}">Скачать APK для Android</a>' if CFG.apk_url
-           else '<span class="btn ghost off">APK для Android — скоро</span>')
+    apk = '<a class="btn ghost" href="/install">Android (APK) и iPhone (Expo Go)</a>'
     return page.replace("{{APK}}", apk)
 
 
@@ -1485,6 +1571,22 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Vary", "Origin")
         self.end_headers()
 
+    def _expo_manifest(self):
+        plat = (self.headers.get("expo-platform") or "").lower()
+        if plat not in ("ios", "android") or not expo_ready():
+            raise HttpError(404, "not_found", "Пакет для Expo Go не найден")
+        raw = json.dumps(expo_manifest(plat), ensure_ascii=False).encode()
+        accept = self.headers.get("Accept") or ""
+        self.send_response(200)
+        self.send_header("Content-Type", "application/expo+json" if "expo+json" in accept or not accept else "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("expo-protocol-version", "1")
+        self.send_header("expo-sfv-version", "0")
+        self.send_header("Cache-Control", "private, max-age=0")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(raw)
+
     def client_ip(self):
         if CFG.trust_proxy:
             fwd = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
@@ -1571,6 +1673,29 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
+            if path in ("/install", "/android", "/ios") and method == "GET":
+                return self._html(200, install_page())
+            if path == "/download/mydoc.apk" and method == "GET":
+                f = apk_file()
+                if not f:
+                    raise HttpError(404, "not_found", "APK ещё не собран")
+                with open(f, "rb") as fh:
+                    raw = fh.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/vnd.android.package-archive")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Content-Disposition", 'attachment; filename="MyDoc.apk"')
+                self._security_headers(FILE_CSP, "public, max-age=600")
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+            if path == "/expo" and method == "GET":
+                return self._expo_manifest()
+            if path.startswith("/expo/") and method == "GET" and CFG.expo_dir:
+                f = safe_join(CFG.expo_dir, path[len("/expo/"):])
+                if not f or f.endswith(".json"):
+                    raise HttpError(404, "not_found", "Нет такого файла")
+                return self._static(f)
             if path in ("/about", "/jury") and method == "GET":
                 return self._html(200, jury_page())
             if method == "GET" and not path.startswith("/v1/"):

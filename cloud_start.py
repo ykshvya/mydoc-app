@@ -18,6 +18,8 @@ env.setdefault("DEMO_MODE", "0" if real else "1")  # гостевой вход �
 env.setdefault("TRUST_PROXY", "1")          # за балансировщиком облака
 env.setdefault("GATEWAY_QUIET", "0")
 env.setdefault("WEB_DIR", os.path.join(ROOT, "web"))
+env.setdefault("EXPO_DIR", os.path.join(ROOT, "expo"))
+env.setdefault("DOWNLOADS_DIR", os.path.join(ROOT, "downloads"))
 env.setdefault("GATEWAY_DB", os.path.join(tempfile.gettempdir(), "mydoc-demo.sqlite3"))
 if env.get("RENDER_EXTERNAL_URL"):
     env.setdefault("GATEWAY_PUBLIC_URL", env["RENDER_EXTERNAL_URL"])

@@ -30,6 +30,23 @@ WEB = tempfile.mkdtemp()
 os.environ["WEB_DIR"] = WEB
 with open(os.path.join(WEB, "index.html"), "w") as _f:
     _f.write("<!doctype html><script>window.x=1</script><div id=root></div>")
+EXPO = tempfile.mkdtemp()
+os.environ["EXPO_DIR"] = EXPO
+os.makedirs(os.path.join(EXPO, "_expo", "static", "js", "ios"))
+os.makedirs(os.path.join(EXPO, "assets"))
+with open(os.path.join(EXPO, "_expo", "static", "js", "ios", "index-abc.js"), "w") as _f:
+    _f.write("console.log('mydoc')")
+with open(os.path.join(EXPO, "assets", "f00d"), "wb") as _f:
+    _f.write(b"font-bytes")
+with open(os.path.join(EXPO, "metadata.json"), "w") as _f:
+    json.dump({"version": 0, "bundler": "metro", "fileMetadata": {"ios": {
+        "bundle": "_expo/static/js/ios/index-abc.js", "assets": [{"path": "assets/f00d", "ext": "ttf"}]}}}, _f)
+with open(os.path.join(EXPO, "expoConfig.json"), "w") as _f:
+    json.dump({"name": "MyDoc", "slug": "mydoc-mobile", "sdkVersion": "58.0.0"}, _f)
+DOWN = tempfile.mkdtemp()
+os.environ["DOWNLOADS_DIR"] = DOWN
+with open(os.path.join(DOWN, "mydoc.apk"), "wb") as _f:
+    _f.write(b"PK-fake-apk")
 with open(os.path.join(tempfile.gettempdir(), "secret.txt"), "w") as _f:
     _f.write("top secret")
 os.environ["GATEWAY_DB"] = os.path.join(tempfile.mkdtemp(), "t.sqlite3")
@@ -436,6 +453,42 @@ class DemoStand(unittest.TestCase):
             page = r.read().decode()
         self.assertIn("Открыть приложение", page)
         self.assertNotIn("{{APK}}", page)
+
+
+class ExpoGoAndApk(unittest.TestCase):
+    """iPhone открывает стенд через Expo Go (протокол expo-updates), Android скачивает APK."""
+
+    def test_manifest_for_expo_go(self):
+        import base64
+        import hashlib
+        req = urllib.request.Request(BASE + "/expo", headers={
+            "expo-platform": "ios", "expo-protocol-version": "1",
+            "accept": "application/expo+json;q=0.9, application/json;q=0.8, multipart/mixed"})
+        with urllib.request.urlopen(req) as r:
+            self.assertEqual(r.headers["expo-protocol-version"], "1")
+            self.assertEqual(r.headers["expo-sfv-version"], "0")
+            self.assertIn("application/expo+json", r.headers["Content-Type"])
+            m = json.loads(r.read())
+        self.assertEqual(m["runtimeVersion"], "exposdk:58.0.0")
+        self.assertEqual(m["extra"]["expoClient"]["sdkVersion"], "58.0.0")
+        body = urllib.request.urlopen(m["launchAsset"]["url"].replace(gateway.CFG.public_url, BASE)).read()
+        self.assertEqual(m["launchAsset"]["hash"], base64.urlsafe_b64encode(hashlib.sha256(body).digest()).decode().rstrip("="))
+        self.assertEqual(m["assets"][0]["fileExtension"], ".ttf")
+
+    def test_manifest_requires_platform(self):
+        st, _ = call("GET", "/expo")
+        self.assertEqual(st, 404)
+        st, _ = call("GET", "/expo/metadata.json")  # служебные файлы не отдаются
+        self.assertEqual(st, 404)
+
+    def test_apk_download_and_install_page(self):
+        with urllib.request.urlopen(BASE + "/download/mydoc.apk") as r:
+            self.assertEqual(r.headers["Content-Type"], "application/vnd.android.package-archive")
+            self.assertEqual(r.read(), b"PK-fake-apk")
+        with urllib.request.urlopen(BASE + "/install") as r:
+            page = r.read().decode()
+        self.assertIn("exps://", page)
+        self.assertIn("/download/mydoc.apk", page)
 
 
 if __name__ == "__main__":

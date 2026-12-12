@@ -9,3 +9,4 @@ mydoc-mobile/
 web/
 *.zip
 .DS_Store
+expo/

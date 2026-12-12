@@ -6,3 +6,4 @@ web
 **/*.sqlite3*
 **/__pycache__
 *.zip
+expo
