@@ -1616,6 +1616,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self._dispatch("GET")
 
+    def do_HEAD(self):
+        # проверки доступности (балансировщики, мониторинг) часто шлют HEAD
+        if urlparse(self.path).path.rstrip("/") == "/v1/health":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        else:
+            self._dispatch("GET")
+
     def do_POST(self):
         self._dispatch("POST")
 

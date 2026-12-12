@@ -9,10 +9,15 @@ export function useApi<T>(path: string | null, deps: unknown[] = []) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const seq = useRef(0);
+  const shownPath = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     if (!path) return;
     const my = ++seq.current;
+    // другой адрес или клиника (например, другой день в расписании) — старые данные не показываем ни секунды
+    const key = `${clinicId}|${path}`;
+    if (shownPath.current !== key) setData(null);
+    shownPath.current = key;
     setLoading(true);
     setError(null);
     try {
