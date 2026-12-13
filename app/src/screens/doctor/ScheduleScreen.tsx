@@ -80,8 +80,8 @@ export default function ScheduleScreen({ navigation }: any) {
               <Text style={[st.talon, num]} maxFontSizeMultiplier={1.2}>{`№${a.id}`}</Text>
             </View>
             <View style={[st.card, now && st.cardNow, (signed || a.cancelled) && { opacity: 0.6 }]}>
-              <Row style={{ gap: S.s }}>
-                <Text style={st.patient} numberOfLines={1}>{a.patient?.fio}</Text>
+              <Row style={{ gap: S.s, alignItems: 'flex-start' }}>
+                <Text style={st.patient} numberOfLines={2}>{a.patient?.fio}</Text>
                 {now ? <Badge label="Сейчас" tone="ok" /> : null}
               </Row>
               <Text style={st.service} numberOfLines={1}>
