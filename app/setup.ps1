@@ -7,7 +7,7 @@ if (-not (Test-Path "mydoc-mobile")) {
   npx create-expo-app@latest mydoc-mobile --template blank-typescript@sdk-58
 }
 Set-Location mydoc-mobile
-npx expo install @react-navigation/native @react-navigation/native-stack @react-navigation/bottom-tabs react-native-screens react-native-safe-area-context expo-secure-store expo-local-authentication expo-screen-capture expo-image-picker expo-crypto expo-web-browser expo-notifications expo-constants expo-status-bar expo-linear-gradient expo-haptics @expo/vector-icons react-dom react-native-web @expo/metro-runtime
+npx expo install @react-navigation/native @react-navigation/native-stack @react-navigation/bottom-tabs react-native-screens react-native-safe-area-context expo-secure-store expo-local-authentication expo-screen-capture expo-image-picker expo-crypto expo-web-browser expo-notifications expo-constants expo-status-bar expo-linear-gradient expo-haptics @expo/vector-icons react-native-svg react-dom react-native-web @expo/metro-runtime
 
 Copy-Item -Recurse -Force ..\app\src .\
 Copy-Item -Force ..\app\App.tsx .\App.tsx

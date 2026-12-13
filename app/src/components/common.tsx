@@ -1,11 +1,11 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useState } from 'react';
+import React, { ReactNode, useEffect, useState } from 'react';
 import { Image, ImageStyle, Modal, Platform, Pressable, StyleProp, StyleSheet, Text, View } from 'react-native';
+import Svg, { Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
 import { absUrl, api, errorText, session } from '../api/client';
 import { Appointment, MedFile } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { Badge, Icon, Row, tap } from '../ui/components';
-import { C, F, G, num, R, S } from '../ui/theme';
+import { Badge, Button, Icon, IconBox, Row, tap } from '../ui/components';
+import { C, F, num, R, S } from '../ui/theme';
 import { fmtDate, fmtShort, fmtTime, money, weekday } from '../utils/format';
 import { showAlert } from '../platform/dialog';
 import { openUrl } from '../platform/openUrl';
@@ -43,18 +43,18 @@ export function ClinicSwitcher({ onDark }: { onDark?: boolean }) {
   const [open, setOpen] = useState(false);
   if (!clinics.length) return null;
   const many = clinics.length > 1;
-  const fg = onDark ? '#FFFFFF' : C.text;
   return (
     <>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Клиника: ${clinicName}${many ? ', сменить' : ''}`}
         onPress={() => { if (many) { tap(); setOpen(true); } }}
-        style={({ pressed }) => [s.switcher, onDark && { backgroundColor: 'rgba(255,255,255,0.12)' }, pressed && many && { opacity: 0.75 }]}
+        hitSlop={8}
+        style={({ pressed }) => [s.switcher, pressed && many && { opacity: 0.6 }]}
       >
-        <Icon name="business" size={16} color={onDark ? C.mint : C.primary} />
-        <Text style={[s.switcherName, { color: fg }]} numberOfLines={1}>{clinicName}</Text>
-        {many ? <Icon name="chevron-down" size={16} color={onDark ? 'rgba(255,255,255,0.7)' : C.sub} /> : null}
+        <Icon name="location-outline" size={16} color={C.primary} />
+        <Text style={[s.switcherName, { color: onDark ? '#fff' : C.sub }]} numberOfLines={1}>{clinicName}</Text>
+        {many ? <Icon name="chevron-down" size={16} color={C.sub} /> : null}
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={s.backdrop} onPress={() => setOpen(false)}>
@@ -72,10 +72,8 @@ export function ClinicSwitcher({ onDark }: { onDark?: boolean }) {
                   style={[s.sheetItem, active && { borderColor: C.primary, backgroundColor: C.primarySoft }]}
                   onPress={() => { tap(); setClinic(c.clinic_id); setOpen(false); }}
                 >
-                  <View style={[s.sheetIcon, active && { backgroundColor: C.primary }]}>
-                    <Icon name="medical" size={18} color={active ? '#fff' : C.primary} />
-                  </View>
-                  <Text style={{ fontSize: F.body, fontWeight: '600', color: C.text, flex: 1 }}>{c.clinic_name}</Text>
+                  <IconBox name="medical-outline" size={44} iconSize={20} />
+                  <Text style={{ fontSize: F.body, fontWeight: '700', color: C.text, flex: 1 }}>{c.clinic_name}</Text>
                   {active ? <Icon name="checkmark-circle" size={22} color={C.primary} /> : null}
                 </Pressable>
               );
@@ -89,48 +87,90 @@ export function ClinicSwitcher({ onDark }: { onDark?: boolean }) {
 
 export function statusTone(a: Appointment): 'ok' | 'warn' | 'danger' | 'accent' | 'neutral' {
   if (a.cancelled) return 'danger';
-  if (a.status_code === 4 || a.status_code === 5) return 'ok';
   if (a.status_code === 3) return 'danger';
-  if (a.status_code === 2) return 'accent';
-  return 'warn';
+  if (a.status_code === 4 || a.status_code === 5 || a.status_code === 2) return 'ok';
+  return 'neutral';
 }
 
-export function TicketCard({ a, onPress }: { a: Appointment; onPress: () => void }) {
+// Линия пульса из логотипа — разделитель талона. Фирменный малиновый, единственный крупный розовый элемент.
+export function PulseLine({ color = C.brand }: { color?: string }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Ближайший приём ${fmtDate(a.start)} в ${fmtTime(a.start)}, ${a.doctor.name}`}
-      onPress={() => { tap(); onPress(); }}
-      style={({ pressed }) => [s.ticketWrap, pressed && { transform: [{ scale: 0.985 }] }]}
-    >
-      <LinearGradient colors={G.ticket} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.ticket}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Text style={s.ticketLabel}>Талон на приём</Text>
-          <View style={s.ticketStatus}>
-            <View style={[s.ticketDot, { backgroundColor: a.status_code === 4 || a.status_code === 5 ? C.mint : '#FFD166' }]} />
-            <Text style={s.ticketStatusText}>{a.status}</Text>
+    <Svg width="100%" height={22} viewBox="0 0 350 22" preserveAspectRatio="none" accessibilityElementsHidden importantForAccessibility="no">
+      <Path d="M0 11 H155 L163 11 L169 3 L177 19 L183 6 L188 11 H350" fill="none" stroke={color} strokeWidth={1.8}
+            strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+// Белая карточка с мягкой голубой подсветкой изнутри (радиальные градиенты, без размытия — не тормозит)
+export function GlowCard({ children, style }: { children: ReactNode; style?: any }) {
+  return (
+    <View style={[s.glow, style]}>
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100" pointerEvents="none">
+        <Defs>
+          <RadialGradient id="g1" cx="88" cy="4" r="60" gradientUnits="userSpaceOnUse">
+            <Stop offset="0" stopColor={C.primary} stopOpacity="0.20" />
+            <Stop offset="1" stopColor={C.primary} stopOpacity="0" />
+          </RadialGradient>
+          <RadialGradient id="g2" cx="6" cy="104" r="55" gradientUnits="userSpaceOnUse">
+            <Stop offset="0" stopColor={C.primary} stopOpacity="0.13" />
+            <Stop offset="1" stopColor={C.primary} stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Ellipse cx="50" cy="50" rx="100" ry="100" fill="url(#g1)" />
+        <Ellipse cx="50" cy="50" rx="100" ry="100" fill="url(#g2)" />
+      </Svg>
+      {children}
+    </View>
+  );
+}
+
+export function TicketCard({ a, onPress, onQuestionnaire, more }: {
+  a: Appointment; onPress: () => void; onQuestionnaire?: () => void; more?: boolean;
+}) {
+  const paid = !!a.paid && a.paid >= a.total_cost;
+  return (
+    <View style={{ marginBottom: more ? S.xl : S.l }}>
+      {more ? <View style={s.stack} /> : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Ближайший приём ${fmtDate(a.start)} в ${fmtTime(a.start)}, ${a.doctor.name}`}
+        onPress={() => { tap(); onPress(); }}
+        style={({ pressed }) => [pressed && { transform: [{ scale: 0.99 }] }]}
+      >
+        <GlowCard>
+          <View style={s.tTop}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.tLabel}>Ближайший приём</Text>
+              <Text style={[s.tTime, num]} maxFontSizeMultiplier={1.2}>{fmtTime(a.start)}</Text>
+              <Text style={s.tDate} numberOfLines={1}>{fmtDate(a.start)}</Text>
+            </View>
+            <Badge label={paid ? 'Оплачено' : a.status} tone={paid || a.status_code === 4 ? 'ok' : 'neutral'} icon={paid ? 'checkmark' : undefined} />
           </View>
-        </Row>
-        <Text style={[s.ticketTime, num]}>{fmtTime(a.start)}</Text>
-        <Text style={s.ticketDate}>{fmtDate(a.start)}</Text>
-
-        <View style={s.perforation}>
-          <View style={[s.notch, { left: -(S.xl + 15) }]} />
-          <View style={s.dash} />
-          <View style={[s.notch, { right: -(S.xl + 15) }]} />
-        </View>
-
-        <Text style={s.ticketDoctor} numberOfLines={1}>{a.doctor.name}</Text>
-        <Text style={s.ticketMeta} numberOfLines={1}>{a.services.map((x) => x.name).join(', ')}</Text>
-        <Row style={{ marginTop: S.m, justifyContent: 'space-between' }}>
-          <Row style={{ gap: 6, flex: 1 }}>
-            <Icon name="location-outline" size={15} color="rgba(255,255,255,0.75)" />
-            <Text style={s.ticketMeta} numberOfLines={1}>{a.branch.address || a.branch.name}</Text>
-          </Row>
-          {a.total_cost ? <Text style={[s.ticketPrice, num]}>{money(a.total_cost)}</Text> : null}
-        </Row>
-      </LinearGradient>
-    </Pressable>
+          <PulseLine />
+          <View style={s.tMid}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={s.tDoctor} numberOfLines={1}>{a.doctor.name}</Text>
+              <Text style={s.tMeta} numberOfLines={1}>{a.services.map((x) => x.name).join(', ')}</Text>
+            </View>
+            <View style={s.stub}>
+              <Text style={s.stubLabel}>Талон</Text>
+              <Text style={[s.stubNum, num]}>{`№${a.id}`}</Text>
+            </View>
+          </View>
+          {onQuestionnaire && !a.questionnaire_filled ? (
+            <View style={s.tActions}>
+              <Button title="Заполнить анкету" small onPress={onQuestionnaire} style={{ flex: 1 }} />
+            </View>
+          ) : (
+            <View style={s.tFoot}>
+              <Icon name="location-outline" size={16} color={C.sub} />
+              <Text style={s.tMeta} numberOfLines={1}>{a.branch.address || a.branch.name}</Text>
+            </View>
+          )}
+        </GlowCard>
+      </Pressable>
+    </View>
   );
 }
 
@@ -140,7 +180,7 @@ export function AppointmentCard({ a, onPress, showPatient }: { a: Appointment; o
     <Pressable
       accessibilityRole="button"
       onPress={onPress ? () => { tap(); onPress(); } : undefined}
-      style={({ pressed }) => [s.appt, a.cancelled && { opacity: 0.6 }, pressed && { transform: [{ scale: 0.985 }] }]}
+      style={({ pressed }) => [s.appt, a.cancelled && { opacity: 0.6 }, pressed && { transform: [{ scale: 0.99 }] }]}
     >
       <View style={s.apptTime}>
         <Text style={[s.apptHour, num]}>{fmtTime(a.start)}</Text>
@@ -151,9 +191,9 @@ export function AppointmentCard({ a, onPress, showPatient }: { a: Appointment; o
         <Text style={s.apptSub} numberOfLines={1}>{a.services.map((x) => x.name).join(', ')}</Text>
         <Row style={{ marginTop: 8, flexWrap: 'wrap', gap: 6 }}>
           <Badge label={a.cancelled ? 'Отменена' : a.status} tone={statusTone(a)} dot />
-          {a.questionnaire_filled ? <Badge label="Анкета" tone="accent" /> : null}
+          {a.questionnaire_filled ? <Badge label="Анкета" tone="ok" /> : null}
           {a.protocol_status === 'signed' ? <Badge label="Заключение" tone="ok" /> : null}
-          {a.protocol_status === 'draft' ? <Badge label="Черновик" tone="warn" /> : null}
+          {a.protocol_status === 'draft' ? <Badge label="Черновик" tone="neutral" /> : null}
           {a.visit_state === 'no_show' ? <Badge label="Не пришёл" tone="danger" /> : null}
         </Row>
       </View>
@@ -180,7 +220,7 @@ export function FileTile({ f, onPress }: { f: MedFile; onPress: () => void }) {
         <AuthImage path={f.url} style={s.tileImg} />
       ) : (
         <View style={[s.tileImg, s.tileDoc]}>
-          <Icon name={KIND_ICON[f.kind] || 'document-outline'} size={26} color={C.primary} />
+          <Icon name={KIND_ICON[f.kind] || 'document-outline'} size={28} color={C.primary} />
         </View>
       )}
       <Text numberOfLines={2} style={s.tileTitle}>{f.title}</Text>
@@ -194,42 +234,41 @@ export function Gallery({ files, onOpen }: { files: MedFile[]; onOpen: (f: MedFi
 }
 
 const s = StyleSheet.create({
-  switcher: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: C.card, borderRadius: R.pill, paddingVertical: 9, paddingHorizontal: 14, marginBottom: S.l, maxWidth: '100%' },
-  switcherName: { fontSize: F.small, fontWeight: '600', flexShrink: 1 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(14,26,43,0.45)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: C.card, borderTopLeftRadius: R.l, borderTopRightRadius: R.l, padding: S.xl, paddingBottom: S.xxl * 1.5 },
+  switcher: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 28, maxWidth: '100%' },
+  switcherName: { fontSize: F.small + 1, fontWeight: '700', flexShrink: 1 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(32,40,51,0.45)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: C.card, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, padding: S.xl, paddingBottom: S.xxl * 1.5 },
   grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.border, alignSelf: 'center', marginBottom: S.l },
   sheetTitle: { fontSize: F.h2, fontWeight: '800', color: C.text, letterSpacing: -0.4 },
   sheetSub: { fontSize: F.small, color: C.sub, marginTop: 4, marginBottom: S.l, lineHeight: 20 },
-  sheetItem: { flexDirection: 'row', alignItems: 'center', gap: S.m, padding: S.m + 2, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, marginBottom: S.s },
-  sheetIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  sheetItem: { flexDirection: 'row', alignItems: 'center', gap: S.m, padding: S.m, borderRadius: R.m, borderWidth: 1.5, borderColor: C.border, marginBottom: S.s, minHeight: 64 },
 
-  ticketWrap: { marginBottom: S.l, borderRadius: R.l, shadowColor: '#1C31B0', shadowOpacity: 0.28, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
-  ticket: { borderRadius: R.l, padding: S.xl, overflow: 'hidden' },
-  ticketLabel: { color: 'rgba(255,255,255,0.75)', fontSize: F.small, fontWeight: '500' },
-  ticketStatus: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: R.pill },
-  ticketDot: { width: 7, height: 7, borderRadius: 4, marginRight: 6 },
-  ticketStatusText: { color: '#fff', fontSize: F.tiny, fontWeight: '600' },
-  ticketTime: { color: '#fff', fontSize: 64, fontWeight: '800', letterSpacing: -3, marginTop: S.m, lineHeight: 70 },
-  ticketDate: { color: 'rgba(255,255,255,0.88)', fontSize: F.h3, fontWeight: '500', marginTop: 2 },
-  perforation: { height: 30, justifyContent: 'center', marginVertical: S.m },
-  notch: { position: 'absolute', width: 30, height: 30, borderRadius: 15, backgroundColor: C.bg },
-  dash: { borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.35)' },
-  ticketDoctor: { color: '#fff', fontSize: F.h3 + 1, fontWeight: '700' },
-  ticketMeta: { color: 'rgba(255,255,255,0.78)', fontSize: F.small, marginTop: 3, flexShrink: 1 },
-  ticketPrice: { color: '#fff', fontSize: F.body, fontWeight: '700', marginLeft: S.m },
+  glow: { backgroundColor: C.card, borderRadius: R.l + 2, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
+  stack: { position: 'absolute', left: 16, right: 16, bottom: -8, height: 40, borderRadius: R.l, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
+  tTop: { flexDirection: 'row', alignItems: 'flex-start', gap: S.m, paddingHorizontal: S.xl, paddingTop: S.xl, paddingBottom: S.s + 2 },
+  tLabel: { fontSize: F.small + 1, fontWeight: '700', color: C.sub },
+  tTime: { fontSize: F.display, fontWeight: '800', color: C.primary, letterSpacing: -2, lineHeight: 58, marginTop: 4 },
+  tDate: { fontSize: F.body, fontWeight: '600', color: C.text },
+  tMid: { flexDirection: 'row', alignItems: 'center', gap: S.m + 2, paddingHorizontal: S.xl, paddingTop: S.m, paddingBottom: S.l },
+  tDoctor: { fontSize: F.h3 - 1, fontWeight: '700', color: C.text },
+  tMeta: { fontSize: F.small + 1, color: C.sub, marginTop: 2, flexShrink: 1, fontWeight: '500' },
+  stub: { borderLeftWidth: 1.5, borderStyle: 'dashed', borderLeftColor: '#CBD3DC', paddingLeft: S.m + 2, alignItems: 'flex-end' },
+  stubLabel: { fontSize: F.tiny, color: C.sub, fontWeight: '600' },
+  stubNum: { fontSize: F.h3 + 1, fontWeight: '800', color: C.primary },
+  tActions: { flexDirection: 'row', gap: S.s + 2, paddingHorizontal: S.xl, paddingBottom: S.xl },
+  tFoot: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: S.xl, paddingBottom: S.xl, marginTop: -4 },
 
-  appt: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: R.m, padding: S.l, marginBottom: S.s + 2, gap: S.m },
-  apptTime: { width: 66, borderRightWidth: 1, borderRightColor: C.line, paddingRight: S.m },
-  apptHour: { fontSize: F.h2, fontWeight: '800', color: C.text, letterSpacing: -0.8 },
-  apptDay: { fontSize: F.tiny, color: C.sub, marginTop: 2 },
-  apptBody: { flex: 1 },
-  apptTitle: { fontSize: F.body, fontWeight: '600', color: C.text },
-  apptSub: { fontSize: F.small - 1, color: C.sub, marginTop: 2 },
+  appt: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: R.l, borderWidth: 1, borderColor: C.border, padding: S.l, marginBottom: S.s + 2, gap: S.m },
+  apptTime: { width: 70, borderRightWidth: 1, borderRightColor: C.line, paddingRight: S.m },
+  apptHour: { fontSize: F.h2, fontWeight: '800', color: C.text, letterSpacing: -0.6 },
+  apptDay: { fontSize: F.tiny, color: C.sub, marginTop: 2, fontWeight: '600' },
+  apptBody: { flex: 1, minWidth: 0 },
+  apptTitle: { fontSize: F.body, fontWeight: '700', color: C.text },
+  apptSub: { fontSize: F.small, color: C.sub, marginTop: 2 },
 
   gallery: { flexDirection: 'row', flexWrap: 'wrap', gap: S.m },
   tile: { width: 100 },
-  tileImg: { width: 100, height: 100, borderRadius: 16, backgroundColor: '#0a0a0a' },
-  tileDoc: { alignItems: 'center', justifyContent: 'center', backgroundColor: C.primarySoft },
-  tileTitle: { fontSize: F.tiny, color: C.sub, marginTop: 6, lineHeight: 16 },
+  tileImg: { width: 100, height: 100, borderRadius: R.m, backgroundColor: '#0a0a0a' },
+  tileDoc: { alignItems: 'center', justifyContent: 'center', backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
+  tileTitle: { fontSize: F.tiny, color: C.sub, marginTop: 6, lineHeight: 17, fontWeight: '600' },
 });

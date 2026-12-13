@@ -35,7 +35,7 @@ free_port() {
 }
 
 setup_app() {
-  if [ ! -d "$ROOT/mydoc-mobile/node_modules/expo-linear-gradient" ] || [ ! -d "$ROOT/mydoc-mobile/node_modules/react-native-web" ]; then
+  if [ ! -d "$ROOT/mydoc-mobile/node_modules/expo-linear-gradient" ] || [ ! -d "$ROOT/mydoc-mobile/node_modules/react-native-web" ] || [ ! -d "$ROOT/mydoc-mobile/node_modules/react-native-svg" ]; then
     echo "Первый запуск: ставлю приложение (3–5 минут, нужен интернет)..."
     bash "$ROOT/app/setup.sh" || { echo "Установка не удалась — пришлите текст ошибки выше."; pause_exit; }
   fi

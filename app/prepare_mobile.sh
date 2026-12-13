@@ -12,7 +12,7 @@ cd "$WORK"
 npx expo install @react-navigation/native @react-navigation/native-stack @react-navigation/bottom-tabs \
   react-native-screens react-native-safe-area-context expo-secure-store expo-local-authentication \
   expo-screen-capture expo-image-picker expo-crypto expo-web-browser expo-notifications expo-constants \
-  expo-status-bar expo-linear-gradient expo-haptics @expo/vector-icons \
+  expo-status-bar expo-linear-gradient expo-haptics @expo/vector-icons react-native-svg \
   react-dom react-native-web @expo/metro-runtime
 rm -rf src && cp -R "$ROOT/app/src" ./src && cp "$ROOT/app/App.tsx" ./App.tsx
 cp "$ROOT/app/eas.json" ./eas.json

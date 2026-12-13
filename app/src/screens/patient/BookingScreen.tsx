@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { api, errorText } from '../../api/client';
 import { Branch, Clinic } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
-import { Button, Card, Chip, ErrorBox, KV, Loader, Row, Screen, Section, T, Title } from '../../ui/components';
-import { C, F, S } from '../../ui/theme';
+import { Button, Card, Chip, ErrorBox, KV, Loader, Row, Screen, Section, T, tap } from '../../ui/components';
+import { C, F, num, R, S } from '../../ui/theme';
 import { fmtDate, fmtShort, money, uuid, weekday } from '../../utils/format';
 
 interface Service { id: number; name: string; cost: number; duration_min: number; first_date: string }
@@ -25,6 +26,7 @@ export default function BookingScreen({ navigation, route }: any) {
   const [time, setTime] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [gridW, setGridW] = useState(0);
   const idem = useRef<string>(uuid());
 
   const guard = useCallback(async (fn: () => Promise<void>) => {
@@ -86,8 +88,8 @@ export default function BookingScreen({ navigation, route }: any) {
   const step = !branch ? 0 : !service ? 1 : !doctor ? 2 : !time ? 3 : 4;
 
   return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
     <Screen>
-      <Title>Запись к врачу</Title>
       <View style={st.progress} accessibilityLabel={`Шаг ${step + 1} из 5: ${STEPS[step]}`}>
         {STEPS.map((x, i) => <View key={x} style={[st.seg, i <= step && { backgroundColor: C.primary }]} />)}
       </View>
@@ -148,40 +150,82 @@ export default function BookingScreen({ navigation, route }: any) {
 
       {doctor && dates.length ? (
         <>
-          <Section>Дата</Section>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: S.s }}>
-            {dates.map((d) => (
-              <Chip key={d} label={`${fmtShort(d)}, ${weekday(d)}`} active={date === d} onPress={() => loadSlots(doctor, d)} />
-            ))}
+          <Section>Выберите день</Section>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -S.xl }}
+                      contentContainerStyle={{ paddingHorizontal: S.xl, gap: S.s }}>
+            {dates.map((d) => {
+              const on = date === d;
+              return (
+                <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={fmtDate(d)}
+                           onPress={() => { tap(); loadSlots(doctor, d); }} style={[st.day, on && st.dayOn]}>
+                  <Text style={[st.dayW, on && { color: 'rgba(255,255,255,0.85)' }]} maxFontSizeMultiplier={1.2}>{weekday(d)}</Text>
+                  <Text style={[st.dayN, num, on && { color: '#FFFFFF' }]} maxFontSizeMultiplier={1.2}>{Number(d.slice(8, 10))}</Text>
+                  <Text style={[st.dayM, on && { color: 'rgba(255,255,255,0.85)' }]} maxFontSizeMultiplier={1.2}>{fmtShort(d).split(' ')[1] || ''}</Text>
+                </Pressable>
+              );
+            })}
           </ScrollView>
-          <Section>Время</Section>
+          <Section>Свободное время</Section>
           {slots && slots.length === 0 ? <T sub>На эту дату свободного времени нет</T> : null}
-          <View style={st.slots}>
-            {slots?.map((t) => <Chip key={t} label={t} active={time === t} tone="accent" onPress={() => setTime(t)} />)}
+          {/* сетка из 4 колонок одинаковой ширины: ширину считаем от контейнера, чтобы ячейки не прыгали */}
+          <View style={st.grid} onLayout={(e) => setGridW(e.nativeEvent.layout.width)}>
+            {gridW > 0 && slots?.map((t) => {
+              const on = time === t;
+              return (
+                <Pressable key={t} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Время ${t}`}
+                           onPress={() => { tap(); setTime(t); }}
+                           style={[st.slot, { width: (gridW - S.s * 3) / 4 }, on && st.slotOn]}>
+                  <Text style={[st.slotT, num, on && { color: '#FFFFFF' }]} maxFontSizeMultiplier={1.2}>{t}</Text>
+                </Pressable>
+              );
+            })}
           </View>
+          <Row style={{ gap: 8, marginTop: S.s }}>
+            <T sub small>Время местное. Приём длится {service?.duration_min || 30} минут.</T>
+          </Row>
         </>
       ) : doctor && !busy ? <T sub style={{ marginTop: S.m }}>У врача нет свободных окон в ближайшие 3 недели</T> : null}
 
       {time && date ? (
-        <Card style={{ marginTop: S.l, borderColor: C.primary, borderWidth: 1 }}>
-          <Text style={{ fontSize: F.h3, fontWeight: '700', marginBottom: S.s, color: C.text }}>Проверьте запись</Text>
+        <Card style={{ marginTop: S.l }}>
+          <Text style={{ fontSize: F.h3, fontWeight: '800', marginBottom: S.xs, color: C.text }}>Проверьте запись</Text>
           <KV k="Клиника" v={`${currentClinic?.name}, ${branch?.name}`} />
           <KV k="Услуга" v={service?.name} />
           <KV k="Врач" v={doctor?.name} />
           <KV k="Когда" v={`${fmtDate(date)}, ${time}`} />
-          <KV k="Стоимость" v={money(service?.cost)} />
-          <Button title="Записаться" loading={busy} onPress={confirm} style={{ marginTop: S.l }} />
         </Card>
       ) : null}
       {busy && !time ? <Loader /> : null}
     </Screen>
+    {time && date ? (
+      <SafeAreaView edges={['bottom']} style={st.bar}>
+        <View style={{ flexShrink: 0 }}>
+          <Text style={st.barLabel}>Стоимость</Text>
+          <Text style={[st.barPrice, num]} maxFontSizeMultiplier={1.2}>{money(service?.cost)}</Text>
+        </View>
+        <Button title={`Записаться на ${time}`} loading={busy} onPress={confirm} style={{ flex: 1 }} />
+      </SafeAreaView>
+    ) : null}
+    </View>
   );
 }
 
 const st = StyleSheet.create({
-  progress: { flexDirection: 'row', gap: 6, marginTop: -S.m },
+  progress: { flexDirection: 'row', gap: 6, marginTop: S.xs },
   seg: { flex: 1, height: 5, borderRadius: 3, backgroundColor: C.border },
-  stepText: { fontSize: F.small, color: C.sub, marginTop: S.s, marginBottom: S.s },
-  selected: { borderColor: C.primary, borderWidth: 2 },
-  slots: { flexDirection: 'row', flexWrap: 'wrap' },
+  stepText: { fontSize: F.small, color: C.sub, marginTop: S.s, marginBottom: S.s, fontWeight: '600' },
+  // выбранная карточка: меняется только цвет рамки и фон — размеры те же, ничего не сдвигается
+  selected: { borderColor: C.primary, backgroundColor: C.primarySoft },
+  day: { width: 62, height: 80, borderRadius: R.m + 2, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+  dayOn: { backgroundColor: C.primary, borderColor: C.primary },
+  dayW: { fontSize: F.tiny, fontWeight: '600', color: C.sub },
+  dayN: { fontSize: F.h2, fontWeight: '800', color: C.text, marginVertical: 1 },
+  dayM: { fontSize: 12, fontWeight: '600', color: C.sub },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: S.s },
+  slot: { height: 52, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+  slotOn: { backgroundColor: C.primary, borderColor: C.primary },
+  slotT: { fontSize: F.body + 1, fontWeight: '700', color: C.text },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.card, borderTopWidth: 1, borderTopColor: C.border, flexDirection: 'row', alignItems: 'center', gap: S.l, paddingHorizontal: S.xl, paddingTop: S.m + 2, paddingBottom: S.m + 2 },
+  barLabel: { fontSize: F.small, color: C.sub, fontWeight: '600' },
+  barPrice: { fontSize: F.h2, fontWeight: '800', color: C.text },
 });

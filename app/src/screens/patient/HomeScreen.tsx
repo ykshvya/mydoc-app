@@ -1,10 +1,11 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Appointment } from '../../api/types';
+import { Appointment, RecordItem } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { AppointmentCard, ClinicSwitcher, TicketCard } from '../../components/common';
-import { Button, Empty, ErrorBox, Icon, IconButton, Loader, Screen, Section, tap } from '../../ui/components';
+import { Button, Empty, ErrorBox, Icon, IconBox, IconButton, Loader, Screen, Section, tap } from '../../ui/components';
 import { C, F, R, S } from '../../ui/theme';
+import { fmtShort } from '../../utils/format';
 import { useApi } from '../../utils/useApi';
 
 function greeting() {
@@ -19,32 +20,36 @@ export default function HomeScreen({ navigation }: any) {
   const { clinicName } = useAuth();
   const up = useApi<{ items: Appointment[] }>('/v1/patient/appointments?scope=upcoming');
   const notes = useApi<{ unread: number }>('/v1/notifications?role=patient');
+  const rec = useApi<{ items: RecordItem[] }>('/v1/patient/records');
   const [next, ...rest] = up.data?.items || [];
+  const recent = (rec.data?.items || []).slice(0, 3);
 
+  // Быстрые действия в один ряд, как «Перевести / Оплатить» в банке. Запись — единственная малиновая.
   const actions = [
-    { icon: 'add-circle', label: 'Записаться', go: () => navigation.navigate('Booking') },
-    { icon: 'document-text', label: 'Медкарта', go: () => navigation.navigate('Records') },
-    { icon: 'time', label: 'История', go: () => navigation.navigate('History') },
-    { icon: 'card', label: 'Оплата', go: () => navigation.navigate('Payments') },
+    { icon: 'calendar-outline', label: 'Запись', color: C.brand, go: () => navigation.navigate('Booking') },
+    { icon: 'document-text-outline', label: 'Медкарта', color: C.primary, go: () => navigation.navigate('Records') },
+    { icon: 'time-outline', label: 'История', color: C.primary, go: () => navigation.navigate('History') },
+    { icon: 'card-outline', label: 'Оплата', color: C.primary, go: () => navigation.navigate('Payments') },
   ];
 
   return (
-    <Screen edges={['top']} refreshing={up.loading} onRefresh={() => { up.reload(); notes.reload(); }}>
+    <Screen edges={['top']} refreshing={up.loading} onRefresh={() => { up.reload(); notes.reload(); rec.reload(); }}>
       <View style={st.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={st.hello}>{greeting()}</Text>
-          <Text style={st.helloSub}>Как вы себя чувствуете?</Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={st.hello} numberOfLines={1}>{greeting()}</Text>
+          <ClinicSwitcher />
         </View>
         <IconButton icon="notifications-outline" label="Уведомления" badge={notes.data?.unread}
                     onPress={() => navigation.navigate('Notifications', { role: 'patient' })} />
       </View>
-      <ClinicSwitcher />
 
       {up.error ? <ErrorBox text={up.error} onRetry={up.reload} /> : null}
       {!up.data && up.loading ? <Loader /> : null}
 
       {next ? (
-        <TicketCard a={next} onPress={() => navigation.navigate('Appointment', { id: next.id })} />
+        <TicketCard a={next} more={rest.length > 0}
+                    onPress={() => navigation.navigate('Appointment', { id: next.id })}
+                    onQuestionnaire={() => navigation.navigate('Questionnaire', { id: next.id })} />
       ) : up.data ? (
         <Empty
           icon="calendar-outline"
@@ -57,9 +62,9 @@ export default function HomeScreen({ navigation }: any) {
       <View style={st.actions}>
         {actions.map((a) => (
           <Pressable key={a.label} accessibilityRole="button" accessibilityLabel={a.label}
-                     onPress={() => { tap(); a.go(); }} style={({ pressed }) => [st.action, pressed && { opacity: 0.75 }]}>
-            <View style={st.actionIcon}><Icon name={a.icon} size={24} color={C.primary} /></View>
-            <Text style={st.actionText}>{a.label}</Text>
+                     onPress={() => { tap(); a.go(); }} style={({ pressed }) => [st.action, pressed && { opacity: 0.7 }]}>
+            <View style={st.actionIcon}><Icon name={a.icon} size={26} color={a.color} /></View>
+            <Text style={st.actionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.2}>{a.label}</Text>
           </Pressable>
         ))}
       </View>
@@ -70,16 +75,43 @@ export default function HomeScreen({ navigation }: any) {
           {rest.map((a) => <AppointmentCard key={a.id} a={a} onPress={() => navigation.navigate('Appointment', { id: a.id })} />)}
         </>
       ) : null}
+
+      {recent.length ? (
+        <>
+          <Section action={<Pressable accessibilityRole="button" hitSlop={10} onPress={() => navigation.navigate('Records')}><Text style={st.link}>Все</Text></Pressable>}>
+            Недавние заключения
+          </Section>
+          <View style={st.list}>
+            {recent.map((r, i) => (
+              <Pressable key={`${r.kind}-${r.id}`} accessibilityRole="button"
+                         onPress={() => { tap(); r.kind === 'protocol' ? navigation.navigate('Protocol', { id: r.id }) : navigation.navigate('Visit', { record: r }); }}
+                         style={({ pressed }) => [st.row, i > 0 && st.rowLine, pressed && { backgroundColor: C.bg }]}>
+                <IconBox name="document-text-outline" size={44} iconSize={22} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={st.rowTitle} numberOfLines={1}>{r.title}</Text>
+                  <Text style={st.rowSub} numberOfLines={1}>{fmtShort(r.date)} · {r.doctor}</Text>
+                </View>
+                <Icon name="chevron-forward" size={18} color={C.faint} />
+              </Pressable>
+            ))}
+          </View>
+        </>
+      ) : null}
     </Screen>
   );
 }
 
 const st = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', marginTop: S.s, marginBottom: S.l },
-  hello: { fontSize: F.h1, fontWeight: '800', color: C.text, letterSpacing: -0.8 },
-  helloSub: { fontSize: F.small, color: C.sub, marginTop: 2 },
-  actions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: S.xs, marginBottom: S.s },
-  action: { width: '23%', alignItems: 'center' },
-  actionIcon: { width: '100%', aspectRatio: 1, borderRadius: R.m, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
-  actionText: { fontSize: F.tiny, color: C.text, marginTop: 7, fontWeight: '600' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: S.m, marginTop: S.s, marginBottom: S.l },
+  hello: { fontSize: F.h2 + 2, fontWeight: '800', color: C.text, letterSpacing: -0.5, marginBottom: 2 },
+  actions: { flexDirection: 'row', gap: S.s, marginTop: S.xs },
+  action: { flex: 1, alignItems: 'center', minWidth: 0 },
+  actionIcon: { width: '100%', maxWidth: 72, aspectRatio: 1, borderRadius: R.l, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+  actionText: { fontSize: F.small, color: C.text, marginTop: 8, fontWeight: '700' },
+  link: { fontSize: F.body - 1, fontWeight: '700', color: C.primaryDark },
+  list: { backgroundColor: C.card, borderRadius: R.l, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: S.m, paddingHorizontal: S.l, paddingVertical: S.m, minHeight: 68 },
+  rowLine: { borderTopWidth: 1, borderTopColor: C.line },
+  rowTitle: { fontSize: F.body, fontWeight: '700', color: C.text },
+  rowSub: { fontSize: F.small, color: C.sub, marginTop: 2, fontWeight: '500' },
 });

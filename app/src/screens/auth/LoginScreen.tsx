@@ -1,11 +1,10 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api, errorText } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
-import { Button, ErrorBox, Icon, Input, T, tap } from '../../ui/components';
-import { C, F, G, R, S } from '../../ui/theme';
+import { Button, ErrorBox, Icon, IconBox, Input, T, tap } from '../../ui/components';
+import { C, F, R, S } from '../../ui/theme';
 import { normPhone } from '../../utils/format';
 import { showAlert } from '../../platform/dialog';
 
@@ -80,38 +79,24 @@ export default function LoginScreen({ navigation }: any) {
   });
 
   return (
-    <View style={{ flex: 1, backgroundColor: mode === 'doctor' ? C.doctor : C.primary }}>
-      <LinearGradient colors={mode === 'doctor' ? G.doctor : G.ticket} style={StyleSheet.absoluteFill} />
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
+          <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: S.xxl }} keyboardShouldPersistTaps="handled">
             <View style={st.hero}>
-              <View style={st.mark}>
-                <Icon name="add" size={30} color={mode === 'doctor' ? C.doctor : C.primary} />
+              <View style={st.brandRow}>
+                <IconBox name="heart-outline" color={C.brand} size={56} iconSize={30} />
+                <View>
+                  <Text style={st.wordmark}>MyDoc</Text>
+                  <Text style={st.brandSub}>MEDICAL SYSTEM</Text>
+                </View>
               </View>
-              <Text style={st.wordmark}>MyDoc</Text>
-              <Text style={st.tagline}>
-                {mode === 'doctor'
-                  ? 'Расписание, карточки пациентов и протоколы в телефоне'
-                  : 'Записи, заключения и анализы из всех ваших клиник'}
+              <Text style={st.tagline} accessibilityRole="header">
+                {mode === 'doctor' ? 'Расписание, пациенты и протоколы в телефоне' : 'Записи, заключения и анализы в одном месте'}
               </Text>
             </View>
 
             <View style={st.sheet}>
-              {demo ? (
-                <View style={st.demo}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Icon name="flask-outline" size={18} color={C.accent} />
-                    <T bold>Демо-вход для проверки</T>
-                  </View>
-                  <T sub small style={{ marginTop: 4 }}>Своя карта пациента в двух клиниках и запись к врачу — без регистрации и общего пароля.</T>
-                  <View style={{ flexDirection: 'row', gap: S.s, marginTop: S.m }}>
-                    <Button title="Войти как пациент" icon="person-outline" loading={busy} onPress={() => enterDemo('patient')} style={{ flex: 1, height: 48, paddingHorizontal: 8 }} />
-                    <Button title="Войти как врач" kind="secondary" icon="medkit-outline" disabled={busy} onPress={() => enterDemo('doctor')} style={{ flex: 1, height: 48, paddingHorizontal: 8 }} />
-                  </View>
-                  {demoErr ? <View style={{ marginTop: S.m }}><ErrorBox text={demoErr} /></View> : null}
-                </View>
-              ) : null}
               <View style={st.segment} accessibilityRole="tablist">
                 {(['patient', 'doctor'] as Mode[]).map((m) => (
                   <Pressable
@@ -121,8 +106,8 @@ export default function LoginScreen({ navigation }: any) {
                     onPress={() => switchMode(m)}
                     style={[st.segBtn, mode === m && st.segOn]}
                   >
-                    <Icon name={m === 'patient' ? 'person-outline' : 'medkit-outline'} size={17} color={mode === m ? C.text : C.sub} />
-                    <Text style={[st.segText, mode === m && { color: C.text }]}>{m === 'patient' ? 'Пациент' : 'Врач'}</Text>
+                    <Icon name={m === 'patient' ? 'person-outline' : 'medkit-outline'} size={19} color={mode === m ? C.primary : C.sub} />
+                    <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[st.segText, mode === m && { color: C.text, fontWeight: '700' }]}>{m === 'patient' ? 'Я пациент' : 'Я врач'}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -175,7 +160,7 @@ export default function LoginScreen({ navigation }: any) {
                           <T bold>Впервые в клинике?</T>
                           <T sub small>Создадим карту и пришлём пароль</T>
                         </View>
-                        <Button title="Записаться" kind="secondary" onPress={() => navigation.navigate('Register')} style={{ height: 44, paddingHorizontal: 16 }} />
+                        <Button title="Записаться" kind="secondary" small onPress={() => navigation.navigate('Register')} />
                       </View>
                     </>
                   ) : (
@@ -186,10 +171,21 @@ export default function LoginScreen({ navigation }: any) {
                   )}
                 </>
               )}
-              <View style={st.secure}>
-                <Icon name="shield-checkmark-outline" size={15} color={C.faint} />
-                <Text style={st.secureText}>Данные защищены и хранятся в Казахстане</Text>
+            </View>
+            {demo ? (
+              <View style={st.demo}>
+                <T bold>Демо-вход для проверки</T>
+                <T sub small style={{ marginTop: 4 }}>Своя карта пациента и запись к врачу — без регистрации</T>
+                <View style={{ flexDirection: 'row', gap: S.s + 2, marginTop: S.m }}>
+                  <Button title="Пациент" kind="light" icon="person-outline" small loading={busy} onPress={() => enterDemo('patient')} style={{ flex: 1 }} />
+                  <Button title="Врач" kind="light" icon="medkit-outline" small disabled={busy} onPress={() => enterDemo('doctor')} style={{ flex: 1 }} />
+                </View>
+                {demoErr ? <View style={{ marginTop: S.m }}><ErrorBox text={demoErr} /></View> : null}
               </View>
+            ) : null}
+            <View style={st.secure}>
+              <Icon name="shield-checkmark-outline" size={16} color={C.sub} />
+              <Text style={st.secureText}>Данные защищены и хранятся в Казахстане</Text>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -208,19 +204,20 @@ function InfoLine({ text }: { text: string }) {
 }
 
 const st = StyleSheet.create({
-  hero: { paddingHorizontal: S.xl + 4, paddingTop: S.xxl, paddingBottom: S.xxl + 8 },
-  mark: { width: 52, height: 52, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginBottom: S.l },
-  wordmark: { fontSize: 46, fontWeight: '800', color: '#FFFFFF', letterSpacing: -2 },
-  tagline: { fontSize: F.body, color: 'rgba(255,255,255,0.82)', marginTop: S.s, lineHeight: 23, maxWidth: 300 },
-  sheet: { flex: 1, backgroundColor: C.card, borderTopLeftRadius: R.l + 4, borderTopRightRadius: R.l + 4, padding: S.xl, paddingTop: S.xl + 4, paddingBottom: S.xxl * 1.5 },
-  segment: { flexDirection: 'row', backgroundColor: C.field, borderRadius: 14, padding: 4, marginBottom: S.xl },
-  segBtn: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', height: 42, borderRadius: 11 },
-  segOn: { backgroundColor: C.card, shadowColor: '#0E1A2B', shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
-  segText: { fontSize: F.small + 1, fontWeight: '600', color: C.sub },
-  eye: { position: "absolute", right: 14, top: 46 },
-  demo: { backgroundColor: C.accentSoft, borderRadius: 18, padding: S.l, marginBottom: S.xl },
-  newBox: { flexDirection: 'row', alignItems: 'center', gap: S.m, backgroundColor: C.field, borderRadius: 16, padding: S.l, marginTop: S.l },
+  hero: { paddingHorizontal: S.xl + 4, paddingTop: S.xl, paddingBottom: S.xl },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: S.m },
+  wordmark: { fontSize: 30, fontWeight: '800', color: C.text, letterSpacing: -0.8, lineHeight: 34 },
+  brandSub: { fontSize: F.tiny, fontWeight: '700', color: C.primary, letterSpacing: 1.4, marginTop: 2 },
+  tagline: { fontSize: 26, fontWeight: '800', color: C.text, marginTop: S.xl, lineHeight: 32, letterSpacing: -0.5 },
+  sheet: { marginHorizontal: S.xl, backgroundColor: C.card, borderRadius: R.l + 2, borderWidth: 1, borderColor: C.border, padding: S.l + 2 },
+  segment: { flexDirection: 'row', backgroundColor: C.bg, borderRadius: R.m, padding: 4, marginBottom: S.l },
+  segBtn: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', height: 48, borderRadius: 13, paddingHorizontal: 6 },
+  segOn: { backgroundColor: C.card, shadowColor: '#202833', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  segText: { fontSize: F.body + 1, fontWeight: '600', color: C.sub, flexShrink: 1 },
+  eye: { position: 'absolute', right: 14, top: 40, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  demo: { backgroundColor: C.primarySoft, borderRadius: R.l, padding: S.l, marginHorizontal: S.xl, marginTop: S.m },
+  newBox: { flexDirection: 'row', alignItems: 'center', gap: S.m, backgroundColor: C.bg, borderRadius: R.m, padding: S.m + 2, marginTop: S.m },
   info: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: C.okSoft, borderRadius: 14, padding: S.m, marginBottom: S.m },
-  secure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: S.xl },
-  secureText: { fontSize: F.tiny, color: C.faint },
+  secure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: S.xl, paddingHorizontal: S.xl },
+  secureText: { fontSize: F.small, color: C.sub, fontWeight: '600', flexShrink: 1, textAlign: 'center' },
 });

@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as ScreenCapture from 'expo-screen-capture';
 import React, { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -6,7 +5,7 @@ import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../auth/AuthContext';
 import { LOCK_AFTER_MS } from '../config';
 import { Button, Icon } from '../ui/components';
-import { C, F, G, S } from '../ui/theme';
+import { C, F, S } from '../ui/theme';
 
 // В браузере нет ни Face ID, ни системного кода телефона: блокировка и шторка — только в мобильном приложении.
 // Сессия веб-версии живёт до закрытия вкладки (sessionStorage) и истекает по токенам, как и везде.
@@ -63,17 +62,17 @@ function NativeLock({ children }: { children: ReactNode }) {
     <View style={{ flex: 1 }}>
       {children}
       {(cover || showLock) && (
-        <LinearGradient colors={G.ticket} style={[StyleSheet.absoluteFill, styles.cover]}>
+        <View style={[StyleSheet.absoluteFill, styles.cover]}>
           <View style={styles.mark}><Icon name="lock-closed" size={26} color={C.primary} /></View>
           <Text style={styles.logo}>MyDoc</Text>
           <Text style={styles.sub}>Медицинские данные защищены</Text>
           {showLock && !cover ? (
             <View style={{ marginTop: S.xl, alignSelf: 'stretch', paddingHorizontal: S.xl }}>
-              <Button title="Разблокировать" kind="light" icon="finger-print" onPress={unlock} loading={busy} />
-              <Button title="Выйти" kind="clear" onPress={() => { setLocked(false); logout(); }} style={{ marginTop: S.s }} />
+              <Button title="Разблокировать" icon="finger-print" onPress={unlock} loading={busy} />
+              <Button title="Выйти" kind="ghost" onPress={() => { setLocked(false); logout(); }} style={{ marginTop: S.s }} />
             </View>
           ) : null}
-        </LinearGradient>
+        </View>
       )}
     </View>
   );
@@ -91,8 +90,8 @@ export function useNoScreenshots() {
 }
 
 const styles = StyleSheet.create({
-  cover: { backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', zIndex: 100 },
-  mark: { width: 56, height: 56, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', marginBottom: S.l },
-  logo: { color: '#fff', fontSize: 40, fontWeight: '800', letterSpacing: -1.5 },
-  sub: { color: 'rgba(255,255,255,0.8)', fontSize: F.small, marginTop: S.s },
+  cover: { backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', zIndex: 100 },
+  mark: { width: 56, height: 56, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', marginBottom: S.l },
+  logo: { color: C.text, fontSize: 36, fontWeight: '800', letterSpacing: -1.5 },
+  sub: { color: C.sub, fontSize: F.small + 1, marginTop: S.s, fontWeight: '600' },
 });

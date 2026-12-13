@@ -16,7 +16,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { C, F, R, S } from './theme';
+import { C, F, H, R, S } from './theme';
 
 export const tap = (kind: 'light' | 'medium' | 'success' = 'light') => {
   if (Platform.OS === 'web') return;
@@ -36,7 +36,8 @@ export function Screen({
   children: ReactNode; scroll?: boolean; refreshing?: boolean; onRefresh?: () => void; padded?: boolean;
   edges?: ('top' | 'bottom')[]; bg?: string;
 }) {
-  const inner = padded ? { paddingHorizontal: S.l + 4, paddingTop: S.m, paddingBottom: S.xxl * 2 } : undefined;
+  // снизу запас под плавающее меню, чтобы последний элемент не прятался под ним
+  const inner = padded ? { paddingHorizontal: S.xl, paddingTop: S.m, paddingBottom: 120 } : undefined;
   return (
     <SafeAreaView style={[st.screen, { backgroundColor: bg }]} edges={edges}>
       {scroll ? (
@@ -102,7 +103,7 @@ export function T({ children, style, sub, small, bold, numberOfLines }: {
       numberOfLines={numberOfLines}
       style={[{
         color: sub ? C.sub : C.text, fontSize: small ? F.small : F.body,
-        fontWeight: bold ? '600' : '400', lineHeight: small ? 20 : 23,
+        fontWeight: bold ? '700' : '500', lineHeight: small ? 20 : 23,
       }, style]}
     >
       {children}
@@ -112,33 +113,80 @@ export function T({ children, style, sub, small, bold, numberOfLines }: {
 
 type BtnKind = 'primary' | 'secondary' | 'ghost' | 'danger' | 'light' | 'clear';
 
-export function Button({ title, onPress, kind = 'primary', loading, disabled, style, icon }: {
-  title: string; onPress: () => void; kind?: BtnKind; loading?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>; icon?: string;
+const BTN: Record<BtnKind, { bg: string; fg: string; border?: string }> = {
+  primary: { bg: C.primary, fg: '#FFFFFF' },
+  secondary: { bg: C.primarySoft, fg: C.primaryDark },
+  ghost: { bg: 'transparent', fg: C.primaryDark },
+  danger: { bg: C.card, fg: C.danger, border: C.border },
+  light: { bg: C.card, fg: C.text, border: C.border },
+  clear: { bg: 'rgba(255,255,255,0.16)', fg: '#FFFFFF' },
+};
+
+// Кнопка всегда одной высоты, подпись в одну строку и по центру: на узком экране шрифт чуть уменьшается, а не переносится
+export function Button({ title, onPress, kind = 'primary', loading, disabled, style, icon, small }: {
+  title: string; onPress: () => void; kind?: BtnKind; loading?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>; icon?: string; small?: boolean;
 }) {
-  const bg = { primary: C.primary, secondary: C.primarySoft, ghost: 'transparent', danger: C.dangerSoft, light: '#FFFFFF', clear: 'transparent' }[kind];
-  const fg = { primary: '#FFFFFF', secondary: C.primaryDark, ghost: C.primary, danger: C.danger, light: C.primaryDark, clear: '#FFFFFF' }[kind];
+  const k = BTN[kind];
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={title}
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       disabled={disabled || loading}
       onPress={() => { tap(kind === 'primary' ? 'medium' : 'light'); onPress(); }}
       style={({ pressed }) => [
-        st.btn, { backgroundColor: bg },
-        disabled && { opacity: 0.4 },
-        pressed && { transform: [{ scale: 0.98 }], opacity: 0.88 },
+        st.btn,
+        { backgroundColor: k.bg, height: small ? H.buttonSm : H.button },
+        k.border ? { borderWidth: 1.5, borderColor: k.border } : null,
+        kind === 'ghost' && { height: small ? 40 : 48 },
+        disabled && { opacity: 0.45 },
+        pressed && { transform: [{ scale: 0.98 }], opacity: 0.9 },
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={fg} />
+        <ActivityIndicator color={k.fg} />
       ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          {icon ? <Icon name={icon} size={19} color={fg} /> : null}
-          <Text style={{ color: fg, fontSize: F.body, fontWeight: '600', letterSpacing: -0.1 }}>{title}</Text>
+        <View style={st.btnInner}>
+          {icon ? <Icon name={icon} size={20} color={k.fg} /> : null}
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+            maxFontSizeMultiplier={1.3}
+            style={[st.btnText, { color: k.fg, fontSize: small ? F.body : 17 }]}
+          >
+            {title}
+          </Text>
         </View>
       )}
     </Pressable>
+  );
+}
+
+// Иконка в белом квадрате с тонкой рамкой — единый вид для списков, плиток и карточек
+export function IconBox({ name, color = C.primary, size = H.icon, iconSize = 22 }: { name: string; color?: string; size?: number; iconSize?: number }) {
+  return (
+    <View style={[st.iconBox, { width: size, height: size, borderRadius: Math.round(size / 3) }]}>
+      <Icon name={name} size={iconSize} color={color} />
+    </View>
+  );
+}
+
+export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <View style={st.seg} accessibilityRole="tablist">
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable key={o.value} accessibilityRole="tab" accessibilityState={{ selected: on }}
+                     onPress={() => { tap(); onChange(o.value); }} style={[st.segBtn, on && st.segOn]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.3}
+                  style={[st.segText, on && { color: C.text, fontWeight: '700' }]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -152,7 +200,7 @@ export function IconButton({ icon, onPress, badge, label, tone = 'default' }: {
       accessibilityLabel={label}
       hitSlop={8}
       onPress={() => { tap(); onPress(); }}
-      style={({ pressed }) => [st.iconBtn, dark && { backgroundColor: 'rgba(255,255,255,0.12)' }, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [st.iconBtn, dark && { backgroundColor: 'rgba(255,255,255,0.12)', borderColor: 'transparent' }, pressed && { opacity: 0.7 }]}
     >
       <Icon name={icon} size={22} color={dark ? '#FFFFFF' : C.text} />
       {badge ? (
@@ -170,7 +218,7 @@ export function Input({ label, error, hint, icon, ...props }: TextInputProps & {
       <View style={[
         st.inputWrap,
         props.multiline && { alignItems: 'flex-start', minHeight: 96, paddingTop: 12 },
-        focus && { borderColor: C.primary, backgroundColor: '#FFFFFF' },
+        focus && { borderColor: C.primary, backgroundColor: C.card },
         error ? { borderColor: C.danger, backgroundColor: '#FFFFFF' } : null,
         props.editable === false && { opacity: 0.7 },
       ]}>
@@ -189,7 +237,7 @@ export function Input({ label, error, hint, icon, ...props }: TextInputProps & {
 }
 
 export function Chip({ label, active, onPress, tone, sub }: { label: string; active?: boolean; onPress?: () => void; tone?: 'accent'; sub?: string }) {
-  const on = tone === 'accent' ? C.ink : C.primary;
+  const on = C.primary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -197,24 +245,25 @@ export function Chip({ label, active, onPress, tone, sub }: { label: string; act
       onPress={onPress ? () => { tap(); onPress(); } : undefined}
       style={({ pressed }) => [st.chip, active ? { backgroundColor: on, borderColor: on } : null, pressed && { opacity: 0.8 }]}
     >
-      {sub ? <Text style={{ color: active ? 'rgba(255,255,255,0.75)' : C.faint, fontSize: F.tiny, fontWeight: '500', marginBottom: 1 }}>{sub}</Text> : null}
-      <Text style={{ color: active ? '#fff' : C.text, fontSize: F.small, fontWeight: '600' }}>{label}</Text>
+      {sub ? <Text style={{ color: active ? 'rgba(255,255,255,0.85)' : C.sub, fontSize: F.tiny, fontWeight: '600', marginBottom: 1 }}>{sub}</Text> : null}
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ color: active ? '#fff' : C.text, fontSize: F.body, fontWeight: '700' }}>{label}</Text>
     </Pressable>
   );
 }
 
 type Tone = 'neutral' | 'ok' | 'warn' | 'danger' | 'accent' | 'primary';
 const TONES: Record<Tone, [string, string]> = {
-  neutral: [C.line, C.sub], ok: [C.okSoft, C.ok], warn: [C.warnSoft, C.warn], danger: [C.dangerSoft, C.danger],
+  neutral: [C.bg, C.sub], ok: [C.okSoft, C.ok], warn: [C.warnSoft, C.warn], danger: [C.dangerSoft, C.danger],
   accent: [C.accentSoft, C.accent], primary: [C.primarySoft, C.primaryDark],
 };
 
-export function Badge({ label, tone = 'neutral', dot }: { label: string; tone?: Tone; dot?: boolean }) {
+export function Badge({ label, tone = 'neutral', dot, icon }: { label: string; tone?: Tone; dot?: boolean; icon?: string }) {
   const [bg, fg] = TONES[tone];
   return (
     <View style={[st.badge, { backgroundColor: bg }]}>
       {dot ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: fg, marginRight: 6 }} /> : null}
-      <Text style={{ color: fg, fontSize: F.tiny, fontWeight: '600' }}>{label}</Text>
+      {icon ? <Icon name={icon} size={15} color={fg} style={{ marginRight: 4 }} /> : null}
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ color: fg, fontSize: F.tiny, fontWeight: '700' }}>{label}</Text>
     </View>
   );
 }
@@ -227,7 +276,7 @@ export function KV({ k, v, icon }: { k: string; v?: ReactNode; icon?: string }) 
   if (v === undefined || v === null || v === '') return null;
   return (
     <View style={st.kv}>
-      {icon ? <View style={st.kvIcon}><Icon name={icon} size={17} color={C.primary} /></View> : null}
+      {icon ? <IconBox name={icon} size={36} iconSize={18} /> : null}
       <View style={{ flex: 1 }}>
         <Text style={st.kvK}>{k}</Text>
         {typeof v === 'string' || typeof v === 'number' ? <Text style={st.kvV}>{v}</Text> : v}
@@ -245,12 +294,10 @@ export function ListRow({ icon, title, sub, onPress, danger, right }: {
       onPress={onPress ? () => { tap(); onPress(); } : undefined}
       style={({ pressed }) => [st.listRow, pressed && { backgroundColor: C.field }]}
     >
-      <View style={[st.listIcon, danger && { backgroundColor: C.dangerSoft }]}>
-        <Icon name={icon} size={19} color={danger ? C.danger : C.primary} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: F.body, fontWeight: '500', color: danger ? C.danger : C.text }}>{title}</Text>
-        {sub ? <Text style={{ fontSize: F.tiny + 1, color: C.sub, marginTop: 2 }}>{sub}</Text> : null}
+      <IconBox name={icon} size={40} iconSize={20} color={danger ? C.danger : C.primary} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontSize: F.body, fontWeight: '700', color: danger ? C.danger : C.text }}>{title}</Text>
+        {sub ? <Text numberOfLines={2} style={{ fontSize: F.small, color: C.sub, marginTop: 2, lineHeight: 19 }}>{sub}</Text> : null}
       </View>
       {right ?? (onPress ? <Icon name="chevron-forward" size={18} color={C.faint} /> : null)}
     </Pressable>
@@ -272,7 +319,7 @@ export function ErrorBox({ text, onRetry }: { text: string; onRetry?: () => void
       <Icon name="alert-circle" size={20} color={C.danger} />
       <Text style={{ color: C.danger, fontSize: F.small, flex: 1, lineHeight: 20 }}>{text}</Text>
       {onRetry ? (
-        <Pressable onPress={onRetry} hitSlop={8}><Text style={{ color: C.danger, fontWeight: '700' }}>Повторить</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={onRetry} hitSlop={10}><Text style={{ color: C.danger, fontWeight: '800', fontSize: F.small }}>Повторить</Text></Pressable>
       ) : null}
     </View>
   );
@@ -281,8 +328,8 @@ export function ErrorBox({ text, onRetry }: { text: string; onRetry?: () => void
 export function Empty({ title, text, action, icon = 'calendar-clear-outline' }: { title: string; text?: string; action?: ReactNode; icon?: string }) {
   return (
     <View style={[st.card, { alignItems: 'center', paddingVertical: S.xxl }]}>
-      <View style={st.emptyIcon}><Icon name={icon} size={26} color={C.primary} /></View>
-      <Text style={{ fontSize: F.h3, fontWeight: '700', color: C.text, marginTop: S.l }}>{title}</Text>
+      <IconBox name={icon} size={60} iconSize={26} />
+      <Text style={{ fontSize: F.h3, fontWeight: '800', color: C.text, marginTop: S.l, textAlign: 'center' }}>{title}</Text>
       {text ? <Text style={[st.titleSub, { textAlign: 'center', marginTop: S.s, maxWidth: 280 }]}>{text}</Text> : null}
       {action ? <View style={{ marginTop: S.xl, alignSelf: 'stretch' }}>{action}</View> : null}
     </View>
@@ -295,30 +342,34 @@ export function Divider() {
 
 export const st = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
-  card: { backgroundColor: C.card, borderRadius: R.m, padding: S.l + 2, marginBottom: S.m },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: S.xl, marginTop: S.s },
-  h1: { fontSize: F.h1, fontWeight: '800', color: C.text, letterSpacing: -0.8 },
-  titleSub: { fontSize: F.small, color: C.sub, marginTop: 4, lineHeight: 20 },
-  sectionRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: S.xl, marginBottom: S.m },
-  section: { fontSize: F.h3 + 1, fontWeight: '700', color: C.text, letterSpacing: -0.3 },
-  btn: { height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: S.xl },
-  iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
-  dotBadge: { position: 'absolute', top: 6, right: 5, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: C.card },
+  card: { backgroundColor: C.card, borderRadius: R.l, borderWidth: 1, borderColor: C.border, padding: S.l + 2, marginBottom: S.m },
+  titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: S.l, marginTop: S.s, gap: S.m },
+  h1: { fontSize: F.h1, fontWeight: '800', color: C.text, letterSpacing: -0.6 },
+  titleSub: { fontSize: F.small, color: C.sub, marginTop: 4, lineHeight: 20, fontWeight: '600' },
+  sectionRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: S.xl, marginBottom: S.m, paddingHorizontal: 2 },
+  section: { fontSize: F.h3 + 1, fontWeight: '800', color: C.text, letterSpacing: -0.3, flexShrink: 1 },
+  btn: { borderRadius: R.m, alignItems: 'center', justifyContent: 'center', paddingHorizontal: S.l + 2 },
+  btnInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, maxWidth: '100%' },
+  btnText: { fontWeight: '700', letterSpacing: -0.1, flexShrink: 1, textAlign: 'center' },
+  iconBox: { backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+  seg: { flexDirection: 'row', backgroundColor: '#E6EBF0', borderRadius: R.m, padding: 4, marginBottom: S.l },
+  segBtn: { flex: 1, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  segOn: { backgroundColor: C.card, shadowColor: '#202833', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  segText: { fontSize: F.body, fontWeight: '600', color: C.sub },
+  iconBtn: { width: H.icon, height: H.icon, borderRadius: R.m, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+  dotBadge: { position: 'absolute', top: 6, right: 6, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: C.card },
   dotBadgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
-  label: { fontSize: F.small, color: C.sub, marginBottom: 8, fontWeight: '500' },
-  inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.field, borderWidth: 1.5, borderColor: 'transparent', borderRadius: 14, paddingHorizontal: 14, minHeight: 52 },
-  input: { flex: 1, fontSize: F.body, color: C.text, paddingVertical: 12 },
-  err: { color: C.danger, fontSize: F.small, marginTop: 6 },
-  hint: { color: C.faint, fontSize: F.small, marginTop: 6 },
-  chip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: R.pill, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, marginRight: S.s, marginBottom: S.s, alignItems: 'center' },
-  badge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, alignSelf: 'flex-start' },
-  kv: { flexDirection: 'row', alignItems: 'flex-start', gap: S.m, paddingVertical: 11 },
-  kvIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  kvK: { fontSize: F.tiny + 1, color: C.sub, marginBottom: 2 },
-  kvV: { fontSize: F.body, color: C.text, lineHeight: 22, fontWeight: '500' },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: S.m, paddingVertical: 12, paddingHorizontal: S.l, minHeight: 60 },
-  listIcon: { width: 36, height: 36, borderRadius: 11, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  label: { fontSize: F.small + 1, color: C.text, marginBottom: 8, fontWeight: '700' },
+  inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.field, borderWidth: 1.5, borderColor: C.border, borderRadius: R.m, paddingHorizontal: 16, minHeight: H.input },
+  input: { flex: 1, fontSize: 17, color: C.text, paddingVertical: 14, fontWeight: '600' },
+  err: { color: C.danger, fontSize: F.small, marginTop: 6, fontWeight: '600' },
+  hint: { color: C.sub, fontSize: F.small, marginTop: 6 },
+  chip: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, marginRight: S.s, marginBottom: S.s, alignItems: 'center', justifyContent: 'center' },
+  badge: { flexDirection: 'row', alignItems: 'center', height: 28, paddingHorizontal: 10, borderRadius: 9, alignSelf: 'flex-start' },
+  kv: { flexDirection: 'row', alignItems: 'center', gap: S.m, paddingVertical: 10 },
+  kvK: { fontSize: F.small, color: C.sub, marginBottom: 2, fontWeight: '600' },
+  kvV: { fontSize: F.body, color: C.text, lineHeight: 22, fontWeight: '700' },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: S.m, paddingVertical: 12, paddingHorizontal: S.l, minHeight: 64, backgroundColor: C.card },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: S.xl, minHeight: 200 },
   errBox: { flexDirection: 'row', alignItems: 'center', gap: S.s + 2, backgroundColor: C.dangerSoft, borderRadius: 14, padding: S.m + 2, marginBottom: S.m },
-  emptyIcon: { width: 60, height: 60, borderRadius: 20, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' },
 });

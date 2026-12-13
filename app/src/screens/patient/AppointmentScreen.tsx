@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { api, errorText } from '../../api/client';
 import { Appointment, MedFile } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
-import { Gallery, statusTone } from '../../components/common';
+import { Gallery, GlowCard, PulseLine, statusTone } from '../../components/common';
 import { useNoScreenshots } from '../../security/AppLock';
 import { Badge, Button, Card, ErrorBox, Icon, KV, Loader, Row, Screen, Section, T } from '../../ui/components';
-import { C, F, S } from '../../ui/theme';
+import { C, F, num, R, S } from '../../ui/theme';
 import { fmtDate, fmtTime, money } from '../../utils/format';
 import { showAlert } from '../../platform/dialog';
 import { openUrl } from '../../platform/openUrl';
@@ -75,42 +75,58 @@ export default function AppointmentScreen({ route, navigation }: any) {
   return (
     <Screen refreshing={false} onRefresh={load}>
       {route.params?.justBooked ? (
-        <Card style={{ backgroundColor: C.okSoft, borderColor: C.ok }}>
-          <Row style={{ gap: 8 }}><Icon name="checkmark-circle" size={22} color={C.ok} /><T bold style={{ color: C.ok }}>Вы записаны</T></Row>
-          <T small sub>Запись сохранена в системе клиники. Напоминание придёт заранее.</T>
-        </Card>
+        <View style={st.booked}>
+          <Icon name="checkmark-circle" size={24} color={C.primaryDark} />
+          <View style={{ flex: 1 }}>
+            <T bold style={{ color: C.primaryDark }}>Вы записаны</T>
+            <T small style={{ color: C.primaryDark }}>Запись уже в системе клиники. Напоминание придёт в WhatsApp.</T>
+          </View>
+        </View>
       ) : null}
-      <Card>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Text style={{ fontSize: F.h1, fontWeight: '700', color: C.text }}>{fmtTime(a.start)}</Text>
-          <Badge label={a.cancelled ? 'Отменена' : a.status} tone={statusTone(a)} />
-        </Row>
-        <T sub>{fmtDate(a.start)}</T>
-        <View style={{ height: S.m }} />
-        <KV k="Врач" v={a.doctor.name} />
-        <KV k="Услуга" v={a.services.map((s) => s.name).join(', ')} />
-        <KV k="Клиника" v={`${a.clinic_name}, ${a.branch.name}`} />
-        <KV k="Адрес" v={a.branch.address} />
-        <KV k="Стоимость" v={money(a.total_cost)} />
-        {a.paid ? <KV k="Оплачено" v={money(a.paid)} /> : null}
-      </Card>
+
+      <GlowCard style={{ marginBottom: S.m }}>
+        <View style={st.top}>
+          <View style={{ flex: 1 }}>
+            <Text style={st.label}>{`Талон №${a.id}`}</Text>
+            <Text style={[st.time, num, a.cancelled && { color: C.faint }]} maxFontSizeMultiplier={1.2}>{fmtTime(a.start)}</Text>
+            <Text style={st.date}>{fmtDate(a.start)}</Text>
+          </View>
+          <Badge label={a.cancelled ? 'Отменена' : (a.paid && a.paid >= a.total_cost ? 'Оплачено' : a.status)}
+                 tone={a.cancelled ? 'danger' : statusTone(a)} icon={!a.cancelled && a.paid && a.paid >= a.total_cost ? 'checkmark' : undefined} />
+        </View>
+        <PulseLine />
+        <View style={{ paddingHorizontal: S.xl, paddingTop: S.xs, paddingBottom: S.l }}>
+          <KV k="Врач" v={a.doctor.name} />
+          <KV k="Услуга" v={a.services.map((x) => x.name).join(', ')} />
+          <KV k="Клиника" v={`${a.clinic_name}, ${a.branch.name}`} />
+          <KV k="Адрес" v={a.branch.address} />
+          <KV k="Стоимость" v={money(a.total_cost)} />
+        </View>
+      </GlowCard>
 
       {upcoming ? (
         <>
-          <Card onPress={() => navigation.navigate('Questionnaire', { id, clinicId: clinic })} style={{ borderColor: C.accent, borderWidth: a.questionnaire_filled ? 0 : 1 }}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Row style={{ gap: 8 }}><Icon name="clipboard-outline" size={20} color={C.accent} /><T bold>Анкета перед приёмом</T></Row>
-              <Badge label={a.questionnaire_filled ? 'заполнена' : '2 минуты'} tone={a.questionnaire_filled ? 'ok' : 'accent'} />
-            </Row>
-            <T sub small>Врач заранее увидит жалобы и лекарства — на приёме останется больше времени на вас</T>
+          <Card>
+            <Text style={st.stepsTitle}>Перед приёмом</Text>
+            <Step done title="Вы записаны" sub={a.from_app ? 'Через приложение MyDoc' : 'Через регистратуру'} />
+            <Step done={due <= 0} title={due <= 0 ? 'Приём оплачен' : `Оплата ${money(due)}`} sub={due <= 0 ? 'Чек — в разделе «Оплата»' : 'Kaspi или на месте в клинике'} />
+            <Step done={!!a.questionnaire_filled} title="Анкета перед приёмом" sub={a.questionnaire_filled ? 'Врач увидит ответы заранее' : '2 минуты — врач подготовится заранее'} last />
           </Card>
-          {due > 0 ? <Button title={`Оплатить ${money(due)}`} onPress={pay} loading={busy} style={{ marginBottom: S.s }} /> : null}
-          <Row style={{ gap: S.s }}>
-            <Button title="Перенести" kind="secondary" style={{ flex: 1 }} disabled={!a.can_cancel || busy}
+          {!a.questionnaire_filled ? (
+            <Button title="Заполнить анкету" icon="clipboard-outline" onPress={() => navigation.navigate('Questionnaire', { id, clinicId: clinic })} style={{ marginBottom: S.s + 2 }} />
+          ) : null}
+          {due > 0 ? (
+            <Button title={`Оплатить ${money(due)}`} icon="card-outline" kind={a.questionnaire_filled ? 'primary' : 'secondary'} onPress={pay} loading={busy} style={{ marginBottom: S.s + 2 }} />
+          ) : null}
+          {a.questionnaire_filled ? (
+            <Button title="Изменить анкету" kind="ghost" onPress={() => navigation.navigate('Questionnaire', { id, clinicId: clinic })} style={{ marginBottom: S.xs }} />
+          ) : null}
+          <Row style={{ gap: S.s + 2 }}>
+            <Button title="Перенести" kind="light" small style={{ flex: 1 }} disabled={!a.can_cancel || busy}
                     onPress={() => navigation.navigate('Reschedule', { appointment: a, clinicId: clinic })} />
-            <Button title="Отменить" kind="danger" style={{ flex: 1 }} disabled={!a.can_cancel || busy} onPress={cancel} />
+            <Button title="Отменить" kind="danger" small style={{ flex: 1 }} disabled={!a.can_cancel || busy} onPress={cancel} />
           </Row>
-          {!a.can_cancel ? <T small sub style={{ marginTop: S.s }}>Перенос и отмена недоступны: до приёма осталось меньше, чем разрешает клиника</T> : null}
+          {!a.can_cancel ? <T small sub style={{ marginTop: S.s, textAlign: 'center' }}>Перенос и отмена недоступны: до приёма осталось меньше, чем разрешает клиника</T> : null}
         </>
       ) : null}
 
@@ -135,3 +151,32 @@ export default function AppointmentScreen({ route, navigation }: any) {
     </Screen>
   );
 }
+
+function Step({ done, title, sub, last }: { done?: boolean; title: string; sub: string; last?: boolean }) {
+  return (
+    <View style={[st.step, !last && { marginBottom: S.m }]} accessibilityLabel={`${title}${done ? ', выполнено' : ''}`}>
+      <View style={[st.stepDot, done ? st.stepDone : st.stepTodo]}>
+        {done ? <Icon name="checkmark" size={16} color="#FFFFFF" /> : null}
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={[st.stepTitle, !done && { color: C.text }]}>{title}</Text>
+        <Text style={st.stepSub}>{sub}</Text>
+      </View>
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  booked: { flexDirection: 'row', gap: S.m, alignItems: 'center', backgroundColor: C.primarySoft, borderRadius: R.l, padding: S.l, marginBottom: S.m },
+  top: { flexDirection: 'row', alignItems: 'flex-start', gap: S.m, paddingHorizontal: S.xl, paddingTop: S.xl, paddingBottom: S.s },
+  label: { fontSize: F.small + 1, fontWeight: '700', color: C.sub },
+  time: { fontSize: 48, fontWeight: '800', color: C.primary, letterSpacing: -1.8, lineHeight: 54, marginTop: 4 },
+  date: { fontSize: F.body, fontWeight: '600', color: C.text },
+  stepsTitle: { fontSize: F.h3, fontWeight: '800', color: C.text, marginBottom: S.m },
+  step: { flexDirection: 'row', gap: S.m, alignItems: 'flex-start' },
+  stepDot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  stepDone: { backgroundColor: C.primary },
+  stepTodo: { borderWidth: 2, borderColor: C.primary, backgroundColor: C.card },
+  stepTitle: { fontSize: F.body, fontWeight: '700', color: C.text },
+  stepSub: { fontSize: F.small, color: C.sub, marginTop: 1, lineHeight: 19 },
+});

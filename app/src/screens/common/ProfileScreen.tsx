@@ -26,8 +26,8 @@ export default function ProfileScreen({ navigation }: any) {
       <Title>Профиль</Title>
       <Card style={st.hero}>
         <Row style={{ gap: S.l }}>
-          <View style={[st.avatar, doctor && { backgroundColor: C.doctor }]}>
-            {fio ? <Text style={st.avatarText}>{initials(fio)}</Text> : <Icon name={doctor ? 'medkit' : 'person'} size={26} color={doctor ? C.mint : '#fff'} />}
+          <View style={st.avatar}>
+            {fio ? <Text style={st.avatarText}>{initials(fio)}</Text> : <Icon name={doctor ? 'medkit-outline' : 'person-outline'} size={26} color={C.primary} />}
           </View>
           <View style={{ flex: 1 }}>
             <Text style={st.name} numberOfLines={2}>{fio || (doctor ? 'Кабинет врача' : 'Пациент')}</Text>
@@ -86,8 +86,8 @@ export default function ProfileScreen({ navigation }: any) {
 
 const st = StyleSheet.create({
   hero: { padding: S.xl, borderRadius: 24 },
-  avatar: { width: 60, height: 60, borderRadius: 20, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#fff', fontSize: F.h2, fontWeight: '800' },
+  avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: C.text, fontSize: F.h2, fontWeight: '800' },
   name: { fontSize: F.h3 + 2, fontWeight: '700', color: C.text, letterSpacing: -0.3 },
   phone: { fontSize: F.small, color: C.sub, marginTop: 3 },
   group: { backgroundColor: C.card, borderRadius: 18, overflow: 'hidden', paddingVertical: 4 },

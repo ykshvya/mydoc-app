@@ -2,6 +2,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthContext';
 import LoginScreen from '../screens/auth/LoginScreen';
 import RegisterScreen from '../screens/auth/RegisterScreen';
@@ -23,43 +25,86 @@ import ProtocolScreen, { VisitScreen } from '../screens/patient/ProtocolScreen';
 import QuestionnaireScreen from '../screens/patient/QuestionnaireScreen';
 import RecordsScreen from '../screens/patient/RecordsScreen';
 import RescheduleScreen from '../screens/patient/RescheduleScreen';
-import { Icon, Loader } from '../ui/components';
-import { C } from '../ui/theme';
+import { Icon, Loader, tap } from '../ui/components';
+import { C, F, H } from '../ui/theme';
 
 const Stack = createNativeStackNavigator();
 const Tabs = createBottomTabNavigator();
 
-const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg, primary: C.primary } };
+const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg, primary: C.primary, card: C.bg, text: C.text, border: C.border } };
 const stackOpts = {
-  headerTintColor: C.primary, headerTitleStyle: { color: C.text, fontWeight: '700' as const }, headerBackTitle: 'Назад',
-  headerShadowVisible: false, headerStyle: { backgroundColor: C.bg }, contentStyle: { backgroundColor: C.bg },
+  headerTintColor: C.text,
+  headerTitleStyle: { color: C.text, fontWeight: '800' as const, fontSize: 18 },
+  headerTitleAlign: 'center' as const,
+  headerBackTitle: 'Назад',
+  headerShadowVisible: false,
+  headerStyle: { backgroundColor: C.bg },
+  contentStyle: { backgroundColor: C.bg },
+  animation: 'slide_from_right' as const,
 };
-const icon = (name: string) => ({ focused, color }: { focused: boolean; color: string }) => (
-  <Icon name={focused ? name : `${name}-outline`} size={24} color={color} />
-);
-const tabOpts = {
-  headerShown: false, tabBarActiveTintColor: C.primary, tabBarInactiveTintColor: C.faint,
-  tabBarStyle: { backgroundColor: C.card, borderTopWidth: 0, elevation: 0, height: 86, paddingTop: 8 },
-  tabBarLabelStyle: { fontSize: 11, fontWeight: '600' as const },
+
+const TAB_ICONS: Record<string, string> = {
+  Home: 'home', Records: 'document-text', Payments: 'card', Profile: 'person',
+  Schedule: 'calendar', DoctorProfile: 'person',
 };
-const doctorTabOpts = { ...tabOpts, tabBarActiveTintColor: C.doctor };
+
+// Плавающее тёмное меню, как в банковских приложениях: активный раздел — голубая капсула с подписью,
+// остальные — крупные иконки с подписью для экранного диктора.
+function FloatingTabBar({ state, descriptors, navigation }: any) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 12) + 4, alignItems: 'center' }}>
+      <View style={{
+        flexDirection: 'row', alignItems: 'center', gap: 4, height: H.tabBar, borderRadius: H.tabBar / 2, backgroundColor: C.nav,
+        paddingHorizontal: 6, width: '90%', maxWidth: 440,
+        shadowColor: '#202833', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 10,
+      }}>
+        {state.routes.map((route: any, i: number) => {
+          const focused = state.index === i;
+          const label = descriptors[route.key].options.title ?? route.name;
+          const icon = TAB_ICONS[route.name] || 'ellipse';
+          const go = () => {
+            const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+            if (!focused && !e.defaultPrevented) { tap(); navigation.navigate(route.name); }
+          };
+          return (
+            <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={label}
+                       onPress={go} hitSlop={4}
+                       style={{
+                         flex: focused ? 1.7 : 1, height: 52, borderRadius: 26, flexDirection: 'row', gap: 8,
+                         alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? C.primary : 'transparent', paddingHorizontal: 8,
+                       }}>
+              <Icon name={focused ? icon : `${icon}-outline`} size={focused ? 21 : 24} color={focused ? '#FFFFFF' : '#C9D1DB'} />
+              {focused ? (
+                <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ color: '#FFFFFF', fontSize: F.small + 1, fontWeight: '700', flexShrink: 1 }}>{label}</Text>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const tabOpts = { headerShown: false };
+const doctorTabOpts = tabOpts;
 
 function PatientTabs() {
   return (
-    <Tabs.Navigator screenOptions={tabOpts}>
-      <Tabs.Screen name="Home" component={HomeScreen} options={{ title: 'Главная', tabBarIcon: icon('home') }} />
-      <Tabs.Screen name="Records" component={RecordsScreen} options={{ title: 'Медкарта', tabBarIcon: icon('document-text') }} />
-      <Tabs.Screen name="Payments" component={PaymentsScreen} options={{ title: 'Оплата', tabBarIcon: icon('card') }} />
-      <Tabs.Screen name="Profile" component={ProfileScreen} options={{ title: 'Профиль', tabBarIcon: icon('person-circle') }} />
+    <Tabs.Navigator screenOptions={tabOpts} tabBar={(p) => <FloatingTabBar {...p} />}>
+      <Tabs.Screen name="Home" component={HomeScreen} options={{ title: 'Главная' }} />
+      <Tabs.Screen name="Records" component={RecordsScreen} options={{ title: 'Медкарта' }} />
+      <Tabs.Screen name="Payments" component={PaymentsScreen} options={{ title: 'Оплата' }} />
+      <Tabs.Screen name="Profile" component={ProfileScreen} options={{ title: 'Профиль' }} />
     </Tabs.Navigator>
   );
 }
 
 function DoctorTabs() {
   return (
-    <Tabs.Navigator screenOptions={doctorTabOpts}>
-      <Tabs.Screen name="Schedule" component={ScheduleScreen} options={{ title: 'Расписание', tabBarIcon: icon('calendar') }} />
-      <Tabs.Screen name="DoctorProfile" component={ProfileScreen} options={{ title: 'Профиль', tabBarIcon: icon('person-circle') }} />
+    <Tabs.Navigator screenOptions={doctorTabOpts} tabBar={(p) => <FloatingTabBar {...p} />}>
+      <Tabs.Screen name="Schedule" component={ScheduleScreen} options={{ title: 'Приёмы' }} />
+      <Tabs.Screen name="DoctorProfile" component={ProfileScreen} options={{ title: 'Профиль' }} />
     </Tabs.Navigator>
   );
 }
@@ -81,8 +126,8 @@ export default function RootNavigation() {
         ) : role === 'patient' ? (
           <>
             <Stack.Screen name="PatientTabs" component={PatientTabs} options={{ headerShown: false }} />
-            <Stack.Screen name="Booking" component={BookingScreen} options={{ title: 'Запись' }} />
-            <Stack.Screen name="Appointment" component={AppointmentScreen} options={{ title: 'Приём' }} />
+            <Stack.Screen name="Booking" component={BookingScreen} options={{ title: 'Запись к врачу' }} />
+            <Stack.Screen name="Appointment" component={AppointmentScreen} options={{ title: 'Талон на приём' }} />
             <Stack.Screen name="Reschedule" component={RescheduleScreen} options={{ title: 'Перенос' }} />
             <Stack.Screen name="Questionnaire" component={QuestionnaireScreen} options={{ title: 'Анкета' }} />
             <Stack.Screen name="History" component={HistoryScreen} options={{ title: 'История посещений' }} />
