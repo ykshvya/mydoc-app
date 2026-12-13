@@ -1400,6 +1400,20 @@ def demo_book(cid, pid):
     return None
 
 
+def demo_files(acc_id, cid, pid):
+    """Гостю демо-стенда кладём анализ и снимок, чтобы разделы «Анализы» и «Снимки» не были пустыми."""
+    lab = json.dumps([
+        {"name": "Гемоглобин", "value": "132", "unit": "г/л", "ref": "120–140", "flag": ""},
+        {"name": "Лейкоциты", "value": "9,8", "unit": "×10⁹/л", "ref": "4,0–9,0", "flag": "high"},
+        {"name": "Глюкоза", "value": "5,1", "unit": "ммоль/л", "ref": "3,9–6,1", "flag": ""},
+        {"name": "СОЭ", "value": "17", "unit": "мм/ч", "ref": "2–15", "flag": "high"}], ensure_ascii=False)
+    t = time.time() - 3 * 86400
+    for f in ((f"dlab{acc_id}", "lab", "Общий анализ крови", "application/json", None, lab, "lab"),
+              (f"dimg{acc_id}", "image", "УЗИ органов брюшной полости", "image/png", pngs.ultrasound(1), None, "server")):
+        DB.x("INSERT OR REPLACE INTO files(id, clinic_id, patient_id, journal_id, kind, title, mime, blob, content, source,"
+             " published, created) VALUES(?,?,?,?,?,?,?,?,?,?,1,?)", (f[0], cid, pid, None, *f[1:], t))
+
+
 def r_demo_start(ctx):
     need_demo()
     if DB.too_many(f"demo-ip:{ctx.ip}", 30, 3600):
@@ -1430,6 +1444,8 @@ def r_demo_start(ctx):
         DB.notify(acc["id"], "patient", first, "Запись создана", f"{when}, Ахметов Ерлан Серикович", f"appt:{jid}")
         whatsapp(phone, f"{CFG.clinics[first]['name']}: вы записаны на {when} к терапевту. Заполните анкету перед приёмом в приложении MyDoc.")
         notify_accounts(first, "doctor", _demo_slot_cache[first][2], "Новая запись", f"{when}, пациент {fio}", f"appt:{jid}")
+    if first:
+        demo_files(acc["id"], first, next(l["mis_id"] for l in DB.links(acc["id"]) if l["clinic_id"] == first))
     DB.audit(acc["id"], "patient", None, "demo_guest", phone[-4:], ctx.ip)
     return {**DB.new_session(acc["id"], CFG.access_ttl, CFG.refresh_ttl), "me": me_payload(acc),
             "demo": {"name": fio, "phone": phone, "password": pw}}

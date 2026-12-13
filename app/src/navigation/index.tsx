@@ -55,7 +55,7 @@ function FloatingTabBar({ state, descriptors, navigation }: any) {
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 12) + 4, alignItems: 'center' }}>
       <View style={{
-        flexDirection: 'row', alignItems: 'center', gap: 4, height: H.tabBar, borderRadius: H.tabBar / 2, backgroundColor: C.nav,
+        flexDirection: 'row', alignItems: 'center', gap: 4, justifyContent: 'space-between', height: H.tabBar, borderRadius: H.tabBar / 2, backgroundColor: C.nav,
         paddingHorizontal: 6, width: '90%', maxWidth: 440,
         shadowColor: '#202833', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 10,
       }}>
@@ -71,12 +71,13 @@ function FloatingTabBar({ state, descriptors, navigation }: any) {
             <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={label}
                        onPress={go} hitSlop={4}
                        style={{
-                         flex: focused ? 1.7 : 1, height: 52, borderRadius: 26, flexDirection: 'row', gap: 8,
+                         // неактивные вкладки фиксированной ширины, активная забирает остаток — подпись влезает даже на 320 pt
+                         ...(focused ? { flex: 1 } : { width: 52 }), height: 52, borderRadius: 26, flexDirection: 'row', gap: 6,
                          alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? C.primary : 'transparent', paddingHorizontal: 8,
                        }}>
               <Icon name={focused ? icon : `${icon}-outline`} size={focused ? 21 : 24} color={focused ? '#FFFFFF' : '#C9D1DB'} />
               {focused ? (
-                <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ color: '#FFFFFF', fontSize: F.small + 1, fontWeight: '700', flexShrink: 1 }}>{label}</Text>
+                <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ color: '#FFFFFF', fontSize: F.small, fontWeight: '700', flexShrink: 1 }}>{label}</Text>
               ) : null}
             </Pressable>
           );

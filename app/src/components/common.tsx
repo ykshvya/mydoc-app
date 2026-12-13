@@ -150,7 +150,7 @@ export function TicketCard({ a, onPress, onQuestionnaire, more }: {
           <PulseLine />
           <View style={s.tMid}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={s.tDoctor} numberOfLines={1}>{a.doctor.name}</Text>
+              <Text style={s.tDoctor} numberOfLines={2}>{a.doctor.name}</Text>
               <Text style={s.tMeta} numberOfLines={1}>{a.services.map((x) => x.name).join(', ')}</Text>
             </View>
             <View style={s.stub}>

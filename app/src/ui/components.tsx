@@ -12,6 +12,7 @@ import {
   Text,
   TextInput,
   TextInputProps,
+  useWindowDimensions,
   View,
   ViewStyle,
 } from 'react-native';
@@ -31,9 +32,9 @@ export function Icon({ name, size = 20, color = C.text, style }: { name: string;
 }
 
 export function Screen({
-  children, scroll = true, refreshing, onRefresh, padded = true, edges = ['bottom'], bg = C.bg,
+  children, scroll = true, refreshing, onRefresh, padded = true, edges = ['bottom'], bg = C.bg, scrollRef,
 }: {
-  children: ReactNode; scroll?: boolean; refreshing?: boolean; onRefresh?: () => void; padded?: boolean;
+  children: ReactNode; scroll?: boolean; scrollRef?: any; refreshing?: boolean; onRefresh?: () => void; padded?: boolean;
   edges?: ('top' | 'bottom')[]; bg?: string;
 }) {
   // снизу запас под плавающее меню, чтобы последний элемент не прятался под ним
@@ -42,6 +43,7 @@ export function Screen({
     <SafeAreaView style={[st.screen, { backgroundColor: bg }]} edges={edges}>
       {scroll ? (
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={inner}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -174,6 +176,8 @@ export function IconBox({ name, color = C.primary, size = H.icon, iconSize = 22 
 }
 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  // на узких экранах (и в вебе, где нет adjustsFontSizeToFit) шрифт меньше, чтобы подписи не обрезались
+  const narrow = useWindowDimensions().width < 360;
   return (
     <View style={st.seg} accessibilityRole="tablist">
       {options.map((o) => {
@@ -182,7 +186,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
           <Pressable key={o.value} accessibilityRole="tab" accessibilityState={{ selected: on }}
                      onPress={() => { tap(); onChange(o.value); }} style={[st.segBtn, on && st.segOn]}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.3}
-                  style={[st.segText, on && { color: C.text, fontWeight: '700' }]}>{o.label}</Text>
+                  style={[st.segText, narrow && { fontSize: F.small }, on && { color: C.text }]}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -355,7 +359,7 @@ export const st = StyleSheet.create({
   seg: { flexDirection: 'row', backgroundColor: '#E6EBF0', borderRadius: R.m, padding: 4, marginBottom: S.l },
   segBtn: { flex: 1, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   segOn: { backgroundColor: C.card, shadowColor: '#202833', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
-  segText: { fontSize: F.body, fontWeight: '600', color: C.sub },
+  segText: { fontSize: F.body, fontWeight: '700', color: C.sub },
   iconBtn: { width: H.icon, height: H.icon, borderRadius: R.m, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
   dotBadge: { position: 'absolute', top: 6, right: 6, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: C.card },
   dotBadgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },

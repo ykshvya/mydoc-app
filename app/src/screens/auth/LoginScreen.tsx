@@ -96,6 +96,17 @@ export default function LoginScreen({ navigation }: any) {
               </Text>
             </View>
 
+            {demo ? (
+              <View style={st.demo}>
+                <T bold>Демо-вход для проверки</T>
+                <T sub small style={{ marginTop: 4 }}>Своя карта пациента и запись к врачу — без регистрации</T>
+                <View style={{ flexDirection: 'row', gap: S.s + 2, marginTop: S.m }}>
+                  <Button title="Пациент" kind="light" icon="person-outline" small loading={busy} onPress={() => enterDemo('patient')} style={{ flex: 1 }} />
+                  <Button title="Врач" kind="light" icon="medkit-outline" small disabled={busy} onPress={() => enterDemo('doctor')} style={{ flex: 1 }} />
+                </View>
+                {demoErr ? <View style={{ marginTop: S.m }}><ErrorBox text={demoErr} /></View> : null}
+              </View>
+            ) : null}
             <View style={st.sheet}>
               <View style={st.segment} accessibilityRole="tablist">
                 {(['patient', 'doctor'] as Mode[]).map((m) => (
@@ -172,17 +183,6 @@ export default function LoginScreen({ navigation }: any) {
                 </>
               )}
             </View>
-            {demo ? (
-              <View style={st.demo}>
-                <T bold>Демо-вход для проверки</T>
-                <T sub small style={{ marginTop: 4 }}>Своя карта пациента и запись к врачу — без регистрации</T>
-                <View style={{ flexDirection: 'row', gap: S.s + 2, marginTop: S.m }}>
-                  <Button title="Пациент" kind="light" icon="person-outline" small loading={busy} onPress={() => enterDemo('patient')} style={{ flex: 1 }} />
-                  <Button title="Врач" kind="light" icon="medkit-outline" small disabled={busy} onPress={() => enterDemo('doctor')} style={{ flex: 1 }} />
-                </View>
-                {demoErr ? <View style={{ marginTop: S.m }}><ErrorBox text={demoErr} /></View> : null}
-              </View>
-            ) : null}
             <View style={st.secure}>
               <Icon name="shield-checkmark-outline" size={16} color={C.sub} />
               <Text style={st.secureText}>Данные защищены и хранятся в Казахстане</Text>
@@ -215,7 +215,7 @@ const st = StyleSheet.create({
   segOn: { backgroundColor: C.card, shadowColor: '#202833', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   segText: { fontSize: F.body + 1, fontWeight: '600', color: C.sub, flexShrink: 1 },
   eye: { position: 'absolute', right: 14, top: 40, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  demo: { backgroundColor: C.primarySoft, borderRadius: R.l, padding: S.l, marginHorizontal: S.xl, marginTop: S.m },
+  demo: { backgroundColor: C.primarySoft, borderRadius: R.l, padding: S.l, marginHorizontal: S.xl, marginBottom: S.m },
   newBox: { flexDirection: 'row', alignItems: 'center', gap: S.m, backgroundColor: C.bg, borderRadius: R.m, padding: S.m + 2, marginTop: S.m },
   info: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: C.okSoft, borderRadius: 14, padding: S.m, marginBottom: S.m },
   secure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: S.xl, paddingHorizontal: S.xl },

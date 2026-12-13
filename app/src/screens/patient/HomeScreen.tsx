@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Appointment, RecordItem } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { AppointmentCard, ClinicSwitcher, TicketCard } from '../../components/common';
@@ -25,6 +25,7 @@ export default function HomeScreen({ navigation }: any) {
   const recent = (rec.data?.items || []).slice(0, 3);
 
   // Быстрые действия в один ряд, как «Перевести / Оплатить» в банке. Запись — единственная малиновая.
+  const narrow = useWindowDimensions().width < 360;
   const actions = [
     { icon: 'calendar-outline', label: 'Запись', color: C.brand, go: () => navigation.navigate('Booking') },
     { icon: 'document-text-outline', label: 'Медкарта', color: C.primary, go: () => navigation.navigate('Records') },
@@ -64,7 +65,7 @@ export default function HomeScreen({ navigation }: any) {
           <Pressable key={a.label} accessibilityRole="button" accessibilityLabel={a.label}
                      onPress={() => { tap(); a.go(); }} style={({ pressed }) => [st.action, pressed && { opacity: 0.7 }]}>
             <View style={st.actionIcon}><Icon name={a.icon} size={26} color={a.color} /></View>
-            <Text style={st.actionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.2}>{a.label}</Text>
+            <Text style={[st.actionText, narrow && { fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.2}>{a.label}</Text>
           </Pressable>
         ))}
       </View>

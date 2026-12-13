@@ -28,6 +28,20 @@ export default function BookingScreen({ navigation, route }: any) {
   const [err, setErr] = useState<string | null>(null);
   const [gridW, setGridW] = useState(0);
   const idem = useRef<string>(uuid());
+  // после каждого выбора плавно подводим экран к следующему шагу — не нужно искать его скроллом
+  const scroller = useRef<any>(null);
+  const seen = useRef(new Set<string>());
+  const anchor = (key: string, end = false) => (
+    <View onLayout={(e) => {
+      if (seen.current.has(key)) return;
+      seen.current.add(key);
+      const y = e.nativeEvent.layout.y;
+      setTimeout(() => {
+        if (end) scroller.current?.scrollToEnd({ animated: true });
+        else scroller.current?.scrollTo({ y: Math.max(0, y - S.s), animated: true });
+      }, 60);
+    }} />
+  );
 
   const guard = useCallback(async (fn: () => Promise<void>) => {
     setErr(null);
@@ -89,7 +103,7 @@ export default function BookingScreen({ navigation, route }: any) {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-    <Screen>
+    <Screen scrollRef={scroller}>
       <View style={st.progress} accessibilityLabel={`Шаг ${step + 1} из 5: ${STEPS[step]}`}>
         {STEPS.map((x, i) => <View key={x} style={[st.seg, i <= step && { backgroundColor: C.primary }]} />)}
       </View>
@@ -122,6 +136,7 @@ export default function BookingScreen({ navigation, route }: any) {
 
       {branch && services ? (
         <>
+          {anchor(`svc-${branch.id}`)}
           <Section>Услуга</Section>
           {services.length === 0 ? <T sub>В этом филиале нет услуг для онлайн-записи</T> : null}
           {services.map((s) => (
@@ -138,6 +153,7 @@ export default function BookingScreen({ navigation, route }: any) {
 
       {service && staff ? (
         <>
+          {anchor(`doc-${service.id}`)}
           <Section>Врач</Section>
           {staff.map((d) => (
             <Card key={d.id} onPress={() => pickDoctor(d)} style={doctor?.id === d.id ? st.selected : undefined}>
@@ -150,6 +166,7 @@ export default function BookingScreen({ navigation, route }: any) {
 
       {doctor && dates.length ? (
         <>
+          {anchor(`day-${doctor.id}`)}
           <Section>Выберите день</Section>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -S.xl }}
                       contentContainerStyle={{ paddingHorizontal: S.xl, gap: S.s }}>
@@ -187,13 +204,14 @@ export default function BookingScreen({ navigation, route }: any) {
       ) : doctor && !busy ? <T sub style={{ marginTop: S.m }}>У врача нет свободных окон в ближайшие 3 недели</T> : null}
 
       {time && date ? (
+        <>{anchor(`chk-${date}-${time}`, true)}
         <Card style={{ marginTop: S.l }}>
           <Text style={{ fontSize: F.h3, fontWeight: '800', marginBottom: S.xs, color: C.text }}>Проверьте запись</Text>
           <KV k="Клиника" v={`${currentClinic?.name}, ${branch?.name}`} />
           <KV k="Услуга" v={service?.name} />
           <KV k="Врач" v={doctor?.name} />
           <KV k="Когда" v={`${fmtDate(date)}, ${time}`} />
-        </Card>
+        </Card></>
       ) : null}
       {busy && !time ? <Loader /> : null}
     </Screen>
