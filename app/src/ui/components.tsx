@@ -186,7 +186,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
           <Pressable key={o.value} accessibilityRole="tab" accessibilityState={{ selected: on }}
                      onPress={() => { tap(); onChange(o.value); }} style={[st.segBtn, on && st.segOn]}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.3}
-                  style={[st.segText, narrow && { fontSize: F.small }, on && { color: C.text }]}>{o.label}</Text>
+                  style={[st.segText, narrow && { fontSize: F.tiny }, on && { color: C.text }]}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -357,7 +357,7 @@ export const st = StyleSheet.create({
   btnText: { fontWeight: '700', letterSpacing: -0.1, flexShrink: 1, textAlign: 'center' },
   iconBox: { backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
   seg: { flexDirection: 'row', backgroundColor: '#E6EBF0', borderRadius: R.m, padding: 4, marginBottom: S.l },
-  segBtn: { flex: 1, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  segBtn: { flex: 1, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
   segOn: { backgroundColor: C.card, shadowColor: '#202833', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   segText: { fontSize: F.body, fontWeight: '700', color: C.sub },
   iconBtn: { width: H.icon, height: H.icon, borderRadius: R.m, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },

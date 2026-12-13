@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api, errorText } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
@@ -12,6 +12,7 @@ type Mode = 'patient' | 'doctor';
 
 export default function LoginScreen({ navigation }: any) {
   const { login, loginOtp, loginDemo } = useAuth();
+  const narrow = useWindowDimensions().width < 360;
   const [demo, setDemo] = useState(false);
   const [demoErr, setDemoErr] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>('patient');
@@ -101,8 +102,8 @@ export default function LoginScreen({ navigation }: any) {
                 <T bold>Демо-вход для проверки</T>
                 <T sub small style={{ marginTop: 4 }}>Своя карта пациента и запись к врачу — без регистрации</T>
                 <View style={{ flexDirection: 'row', gap: S.s + 2, marginTop: S.m }}>
-                  <Button title="Пациент" kind="light" icon="person-outline" small loading={busy} onPress={() => enterDemo('patient')} style={{ flex: 1 }} />
-                  <Button title="Врач" kind="light" icon="medkit-outline" small disabled={busy} onPress={() => enterDemo('doctor')} style={{ flex: 1 }} />
+                  <Button title="Пациент" kind="light" small loading={busy} onPress={() => enterDemo('patient')} style={{ flex: 1 }} />
+                  <Button title="Врач" kind="light" small disabled={busy} onPress={() => enterDemo('doctor')} style={{ flex: 1 }} />
                 </View>
                 {demoErr ? <View style={{ marginTop: S.m }}><ErrorBox text={demoErr} /></View> : null}
               </View>
@@ -118,7 +119,7 @@ export default function LoginScreen({ navigation }: any) {
                     style={[st.segBtn, mode === m && st.segOn]}
                   >
                     <Icon name={m === 'patient' ? 'person-outline' : 'medkit-outline'} size={19} color={mode === m ? C.primary : C.sub} />
-                    <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[st.segText, mode === m && { color: C.text, fontWeight: '700' }]}>{m === 'patient' ? 'Я пациент' : 'Я врач'}</Text>
+                    <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[st.segText, narrow && { fontSize: F.small }, mode === m && { color: C.text }]}>{m === 'patient' ? 'Я пациент' : 'Я врач'}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -211,9 +212,9 @@ const st = StyleSheet.create({
   tagline: { fontSize: 26, fontWeight: '800', color: C.text, marginTop: S.xl, lineHeight: 32, letterSpacing: -0.5 },
   sheet: { marginHorizontal: S.xl, backgroundColor: C.card, borderRadius: R.l + 2, borderWidth: 1, borderColor: C.border, padding: S.l + 2 },
   segment: { flexDirection: 'row', backgroundColor: C.bg, borderRadius: R.m, padding: 4, marginBottom: S.l },
-  segBtn: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', height: 48, borderRadius: 13, paddingHorizontal: 6 },
+  segBtn: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', height: 48, borderRadius: 13, paddingHorizontal: 6 },
   segOn: { backgroundColor: C.card, shadowColor: '#202833', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
-  segText: { fontSize: F.body + 1, fontWeight: '600', color: C.sub, flexShrink: 1 },
+  segText: { fontSize: F.body, fontWeight: '700', color: C.sub, flexShrink: 1 },
   eye: { position: 'absolute', right: 14, top: 40, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   demo: { backgroundColor: C.primarySoft, borderRadius: R.l, padding: S.l, marginHorizontal: S.xl, marginBottom: S.m },
   newBox: { flexDirection: 'row', alignItems: 'center', gap: S.m, backgroundColor: C.bg, borderRadius: R.m, padding: S.m + 2, marginTop: S.m },
