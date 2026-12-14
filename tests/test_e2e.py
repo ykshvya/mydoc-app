@@ -569,7 +569,7 @@ class AiFeatures(unittest.TestCase):
                 sys_ = body["messages"][0]["content"]
                 cls.seen = body["messages"][1]["content"]
                 if "навигатор" in sys_:
-                    content = '{"specialty": "Врач УЗИ", "reason": "Нужно УЗИ", "urgent": false, "prepare": ["Натощак"]}'
+                    content = '{"specialty": "УЗИ органов брюшной полости", "reason": "Нужно УЗИ", "urgent": false, "prepare": ["Натощак"]}'
                 else:
                     content = '{"summary": "Боль в горле", "ask": ["Температура?"], "flags": []}'
                 out = json.dumps({"choices": [{"message": {"content": content}}]}).encode()
@@ -590,8 +590,8 @@ class AiFeatures(unittest.TestCase):
         finally:
             del os.environ["AI_API_KEY"], os.environ["AI_BASE_URL"]
         self.assertEqual(st, 200, r)
-        self.assertEqual((r["source"], r["specialty"]), ("ai", "Врач УЗИ"))
-        self.assertTrue(r["doctors"] and all(d["position"] == "Врач УЗИ" for d in r["doctors"]))
+        self.assertEqual((r["source"], r["specialty"]), ("ai", "УЗИ органов брюшной полости"))
+        self.assertTrue(r["doctors"] and all(d["service"]["name"] == r["specialty"] for d in r["doctors"]))
         self.assertNotIn("7701", self.seen)  # в модель не уходит телефон
 
     def test_triage_without_key_and_urgent(self):

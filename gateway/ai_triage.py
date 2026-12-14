@@ -52,8 +52,10 @@ def pick_by_rules(text, specialties):
                 hit = next((s for s, sl in low if m in sl), None)
                 if hit:
                     return hit, "Подобрано по ключевым словам в описании"
-    hit = next((s for s, sl in low if "терапевт" in sl), None) or (specialties[0] if specialties else None)
-    return hit, "Начните с терапевта: он осмотрит и при необходимости направит к узкому специалисту"
+    hit = (next((s for s, sl in low if "терапевт" in sl and "дом" not in sl), None)
+           or next((s for s, sl in low if "консульт" in sl or "прием" in sl or "приём" in sl), None)
+           or (specialties[0] if specialties else None))
+    return hit, "Начните с этой консультации: врач осмотрит и при необходимости направит к нужному специалисту"
 
 
 def chat_json(system, user, timeout=20, max_tokens=400):
@@ -78,13 +80,14 @@ def chat_json(system, user, timeout=20, max_tokens=400):
 def ask_model(text, specialties, timeout=20):
     system = (
         "Ты — навигатор записи медицинской клиники. Ты НЕ ставишь диагноз и НЕ назначаешь лечение. "
-        "По жалобе пациента выбери ОДНУ специальность строго из списка клиники и коротко объясни выбор простым языком. "
+        "По жалобе пациента выбери ОДИН вариант строго из списка услуг клиники (обычно консультацию нужного врача, "
+        "а не выезд на дом, если пациент о нём не просил) и коротко объясни выбор простым языком. "
         "Если есть признаки неотложного состояния (боль или давление в груди, затруднённое дыхание, потеря сознания, "
         "судороги, сильное кровотечение, признаки инсульта, мысли о самоубийстве) — urgent=true. "
         "Ответь только JSON: {\"specialty\": \"<точно как в списке>\", \"reason\": \"<1-2 предложения>\", "
         "\"urgent\": true|false, \"prepare\": [\"<что взять или сделать перед приёмом, до 3 пунктов>\"]}"
     )
-    user = "Специальности клиники: " + "; ".join(specialties) + "\nЖалоба пациента: " + text
+    user = "Услуги клиники: " + "; ".join(specialties) + "\nЖалоба пациента: " + text
     out = chat_json(system, user, timeout)
     if not out:
         return None

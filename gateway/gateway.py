@@ -741,11 +741,18 @@ def r_p_ai_triage(ctx):
             break
         time.sleep(0.5)
     items = (_catalog.get(ctx.clinic) or {}).get("items") or []
-    specs = sorted({d["position"] for d in items})
-    res = ai_triage.triage(text, specs) if specs else {"specialty": None, "reason": "", "urgent": ai_triage.is_urgent(text),
-                                                         "prepare": [], "source": "rules"}
-    docs = [d for d in items if d["position"] == res.get("specialty")]
-    docs.sort(key=lambda d: min([x.get("first_date") or "9999" for x in d["services"]] or ["9999"]))
+    # выбираем не должность, а услугу: в МИС терапевтом может работать врач с другой должностью
+    by_service = {}
+    for d in items:
+        for sv in d["services"]:
+            by_service.setdefault(sv["name"], []).append((d, sv))
+    opts = sorted(by_service)[:150]
+    res = ai_triage.triage(text, opts) if opts else {"specialty": None, "reason": "", "urgent": ai_triage.is_urgent(text),
+                                                       "prepare": [], "source": "rules"}
+    docs = []
+    for d, sv in by_service.get(res.get("specialty"), []):
+        docs.append({**d, "service": sv})
+    docs.sort(key=lambda d: d["service"].get("first_date") or "9999")
     ctx.audit("ai_triage", res.get("source"))  # текст жалобы в журнал не пишем
     return {**res, "doctors": docs[:5]}
 

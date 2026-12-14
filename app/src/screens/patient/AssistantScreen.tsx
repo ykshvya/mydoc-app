@@ -11,6 +11,7 @@ interface Doc {
   id: number; name: string; position: string;
   branches: { id: number; name: string }[];
   services: { id: number; name: string; cost: number | null; branch_id: number; first_date?: string }[];
+  service?: { id: number; name: string; cost: number | null; branch_id: number; first_date?: string };
 }
 interface Result { specialty: string | null; reason: string; urgent: boolean; prepare: string[]; source: 'ai' | 'rules'; doctors: Doc[] }
 
@@ -78,7 +79,7 @@ export default function AssistantScreen({ navigation }: any) {
 
           {res.specialty ? (
             <View style={st.answer}>
-              <Text style={st.label}>{res.source === 'ai' ? 'Подобрал ИИ-помощник' : 'Подобрано по описанию'}</Text>
+              <Text style={st.label}>{res.source === 'ai' ? 'ИИ-помощник советует' : 'Подходит по описанию'}</Text>
               <Text style={st.spec}>{res.specialty}</Text>
               {res.reason ? <Text style={st.reason}>{res.reason}</Text> : null}
               {res.prepare?.length ? (
@@ -96,16 +97,17 @@ export default function AssistantScreen({ navigation }: any) {
           ) : null}
 
           {res.doctors.map((d) => {
-            const first = d.services[0];
-            const prices = d.services.map((x) => x.cost || 0).filter(Boolean);
-            const soonest = d.services.map((x) => x.first_date).filter(Boolean).sort()[0];
+            // услуга, которую подобрал помощник: по ней и записываемся
+            const first = d.service || d.services[0];
+            const prices = [first.cost || 0].filter(Boolean);
+            const soonest = first.first_date;
             return (
               <View key={d.id} style={st.doc}>
                 <Text style={st.docName} numberOfLines={2}>{d.name}</Text>
-                <Text style={st.docMeta} numberOfLines={1}>{d.branches.map((b) => b.name).join(' · ')}</Text>
+                <Text style={st.docMeta} numberOfLines={1}>{d.position} · {d.branches.find((b) => b.id === first.branch_id)?.name || d.branches[0]?.name}</Text>
                 <View style={st.docBottom}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    {prices.length ? <Text style={st.price}>от {money(Math.min(...prices))}</Text> : null}
+                    {prices.length ? <Text style={st.price}>{money(prices[0])}</Text> : null}
                     {soonest ? <Text style={st.soon}>ближайшая запись {fmtShort(soonest)}</Text> : null}
                   </View>
                   <Button title="Записаться" small style={{ minWidth: 140 }}
