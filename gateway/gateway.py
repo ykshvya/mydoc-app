@@ -160,26 +160,48 @@ def mask_phone(p):
 
 
 def to_sec(v):
-    if v is None:
+    """Время из МИС: секунды от полуночи, «09:00», «09:00:00.000» или «2026-12-15 09:00:00»."""
+    if v is None or v == "":
         return 0
     if isinstance(v, (int, float)):
         return int(v)
-    s = str(v)
-    if s.isdigit():
-        return int(s)
-    parts = [int(x) for x in s.split(":")]
-    while len(parts) < 3:
-        parts.append(0)
-    return parts[0] * 3600 + parts[1] * 60 + parts[2]
+    s = str(v).strip()
+    if re.fullmatch(r"\d+(\.\d+)?", s):
+        return int(float(s))
+    m = re.search(r"(\d{1,2}):(\d{2})(?::(\d{2}))?", s)
+    if not m:
+        raise ValueError(f"время в неизвестном формате: {s[:20]}")
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3) or 0)
+
+
+def parse_day(v):
+    """Дата из МИС: «2026-12-15», «2026-12-15 09:00:00», «15.12.2026» или unix-время."""
+    if isinstance(v, (int, float)) or (isinstance(v, str) and v.strip().isdigit() and len(v.strip()) >= 9):
+        return dt.datetime.fromtimestamp(int(v), TZ).date()
+    s = str(v).strip()
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", s)
+    if m:
+        return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    m = re.match(r"(\d{2})\.(\d{2})\.(\d{4})", s)
+    if m:
+        return dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+    raise ValueError(f"дата в неизвестном формате: {s[:20]}")
+
+
+def iso_day(v):
+    try:
+        return parse_day(v).isoformat() if v else None
+    except ValueError:
+        return None
 
 
 def rec_start(rec):
-    d = dt.date.fromisoformat(str(rec["day"])[:10])
+    d = parse_day(rec["day"])
     return dt.datetime(d.year, d.month, d.day, tzinfo=TZ) + dt.timedelta(seconds=to_sec(rec.get("timefrom")))
 
 
 def rec_end(rec):
-    d = dt.date.fromisoformat(str(rec["day"])[:10])
+    d = parse_day(rec["day"])
     return dt.datetime(d.year, d.month, d.day, tzinfo=TZ) + dt.timedelta(seconds=to_sec(rec.get("timeto")))
 
 
@@ -619,8 +641,8 @@ def r_p_booking_services(ctx):
     bid = int(ctx.query.get("branch_id") or 0)
     d = MyDocClient.data(mis(client(ctx.clinic).get, "bookingservices", {"branch_id": bid}))
     return {"categories": d.get("categories", []), "items": [
-        {"id": int(s["id"]), "name": s["name"], "cost": s.get("cost"), "duration_min": int(s.get("duration", 0)) // 60,
-         "first_date": s.get("first_date"), "category_id": s.get("category_id")} for s in d.get("services", [])]}
+        {"id": int(s["id"]), "name": s["name"], "cost": s.get("cost"), "duration_min": int(float(s.get("duration") or 0)) // 60,
+         "first_date": iso_day(s.get("first_date")), "category_id": s.get("category_id")} for s in d.get("services", [])]}
 
 
 def r_p_booking_staff(ctx):
@@ -636,7 +658,7 @@ def r_p_booking_slots(ctx):
     q = {"branch_id": int(ctx.query.get("branch_id") or 0), "service_ids": int(ctx.query.get("service_id") or 0),
          "staff_id": int(ctx.query.get("staff_id") or 0), "datetime": ctx.query.get("date")}
     d = MyDocClient.data(mis(client(ctx.clinic).get, "bookingavailability", q))
-    return {"date": d.get("date"), "available_dates": d.get("available_dates", []),
+    return {"date": iso_day(d.get("date")), "available_dates": [x for x in map(iso_day, d.get("available_dates") or []) if x],
             "slots": [{"time": s.get("from_time") or f"{s['from'] // 3600:02d}:{s['from'] % 3600 // 60:02d}"} for s in d.get("slots", [])]}
 
 
@@ -661,7 +683,7 @@ def build_catalog(cid):
                 d["branches"][bid] = br.get("name", "")
                 d["services"].setdefault(int(sv["id"]), {"id": int(sv["id"]), "name": sv.get("name", ""),
                                                          "cost": u.get("cost") or sv.get("cost"), "branch_id": bid,
-                                                         "first_date": sv.get("first_date")})
+                                                         "first_date": iso_day(sv.get("first_date"))})
     out = []
     for d in docs.values():
         out.append({**d, "branches": [{"id": k, "name": v} for k, v in d["branches"].items()],
@@ -751,7 +773,7 @@ def ensure_patient_card(ctx):
     c = CFG.clinics[ctx.clinic]
     res = mis(client(ctx.clinic).post, "patients", {
         "branch_id": int(ctx.body["branch_id"]), "source": c.get("source", 1), "country_id": c.get("country_id", 1),
-        "cl_name": p["fio"], "cl_dob": dt.date.fromisoformat(p["dob"]).strftime("%d.%m.%Y"), "cl_sex": p.get("sex", 1),
+        "cl_name": p["fio"], "cl_dob": parse_day(p["dob"]).strftime("%d.%m.%Y"), "cl_sex": p.get("sex", 1),
         "cl_phone": p["phone"], "cl_resident": p.get("resident", 1), "cl_iin": p.get("iin")})
     pid = int(MyDocClient.data(res)["id"])
     DB.link(ctx.account["id"], ctx.clinic, "patient", pid)
@@ -1058,7 +1080,7 @@ def r_d_patient(ctx):
     ctx.audit("view_patient_card", str(pid))
     age = None
     if p.get("dob"):
-        b = dt.date.fromisoformat(p["dob"])
+        b = parse_day(p["dob"])
         t = now().date()
         age = t.year - b.year - ((t.month, t.day) < (b.month, b.day))
     return {"id": pid, "fio": p.get("fio"), "dob": p.get("dob"), "age": age, "sex": p.get("sex"),
@@ -1917,6 +1939,10 @@ class Handler(BaseHTTPRequestHandler):
         except HttpError as e:
             self._json(e.status, {"error": {"code": e.code, "message": e.message}})
         except (json.JSONDecodeError, KeyError, ValueError, TypeError) as e:
+            # место ошибки — в лог (файл:строка и текст исключения), чтобы разобрать формат данных МИС
+            tb = traceback.extract_tb(e.__traceback__)[-3:]
+            print(f"[400] {self.command} {urlparse(self.path).path}: {type(e).__name__}: {str(e)[:160]} @ "
+                  + " <- ".join(f"{os.path.basename(f.filename)}:{f.lineno}" for f in reversed(tb)))
             self._json(400, {"error": {"code": "bad_request", "message": f"Некорректный запрос ({type(e).__name__})"}})
         except Exception:  # noqa: BLE001
             traceback.print_exc()
