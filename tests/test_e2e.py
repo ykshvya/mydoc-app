@@ -535,3 +535,19 @@ class RealModeSeed(unittest.TestCase):
             self.assertEqual(gateway.DB.one("SELECT status FROM pay_sessions WHERE token='t-nocash'")["status"], "new")
         finally:
             c["cash_by_branch"] = saved
+
+
+class DoctorsCatalog(unittest.TestCase):
+    def test_catalog_from_booking_data(self):
+        tok, _ = login("77010000001", "patient123")
+        for _ in range(50):
+            st, r = call("GET", "/v1/patient/doctors", token=tok, clinic="c1")
+            self.assertEqual(st, 200, r)
+            if r["ready"]:
+                break
+            time.sleep(0.1)
+        self.assertTrue(r["ready"])
+        names = {d["name"] for d in r["items"]}
+        self.assertIn("Ахметов Ерлан Серикович", names)
+        d = next(x for x in r["items"] if x["name"] == "Ахметов Ерлан Серикович")
+        self.assertTrue(d["position"] and d["services"] and d["branches"])

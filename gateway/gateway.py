@@ -621,6 +621,61 @@ def r_p_booking_slots(ctx):
             "slots": [{"time": s.get("from_time") or f"{s['from'] // 3600:02d}:{s['from'] % 3600 // 60:02d}"} for s in d.get("slots", [])]}
 
 
+_catalog = {}            # clinic_id -> {"at": time, "items": [...]} или {"building": True}
+_catalog_lock = threading.Lock()
+CATALOG_TTL = 1800
+
+
+def build_catalog(cid):
+    """Все специалисты клиники из онлайн-записи МИС: врач → специальность, филиалы, услуги с ценами."""
+    cli = client(cid)
+    docs = {}
+    for br in branches(cid):
+        bid = int(br["id"])
+        svcs = MyDocClient.data(mis(cli.get, "bookingservices", {"branch_id": bid})).get("services", [])
+        for sv in svcs:
+            staff = MyDocClient.data(mis(cli.get, "bookingstaff", {"branch_id": bid, "service_ids": int(sv["id"])})) or []
+            for u in staff:
+                d = docs.setdefault(int(u["id"]), {"id": int(u["id"]), "name": u.get("fullname", ""),
+                                                   "position": (u.get("position") or "").strip() or "Специалист",
+                                                   "branches": {}, "services": {}})
+                d["branches"][bid] = br.get("name", "")
+                d["services"].setdefault(int(sv["id"]), {"id": int(sv["id"]), "name": sv.get("name", ""),
+                                                         "cost": u.get("cost") or sv.get("cost"), "branch_id": bid,
+                                                         "first_date": sv.get("first_date")})
+    out = []
+    for d in docs.values():
+        out.append({**d, "branches": [{"id": k, "name": v} for k, v in d["branches"].items()],
+                    "services": sorted(d["services"].values(), key=lambda x: x["name"])})
+    return sorted(out, key=lambda x: (x["position"].lower(), x["name"]))
+
+
+def warm_catalog(cid):
+    with _catalog_lock:
+        cur = _catalog.get(cid)
+        if cur and (cur.get("building") or time.time() - cur.get("at", 0) < CATALOG_TTL):
+            return
+        _catalog[cid] = {**(cur or {}), "building": True}
+
+    def run():
+        try:
+            items = build_catalog(cid)
+            _catalog[cid] = {"at": time.time(), "items": items}
+        except Exception as e:  # noqa: BLE001 — каталог перестроится при следующем запросе
+            print(f"[!] Каталог врачей {cid}: {e}")
+            _catalog[cid] = {k: v for k, v in (_catalog.get(cid) or {}).items() if k != "building"}
+    threading.Thread(target=run, daemon=True).start()
+
+
+def r_p_doctors(ctx):
+    scope(ctx, "patient", any_link_ok=True)
+    warm_catalog(ctx.clinic)
+    cur = _catalog.get(ctx.clinic) or {}
+    if "items" not in cur:
+        return {"ready": False, "items": []}
+    return {"ready": True, "items": cur["items"]}
+
+
 def ensure_patient_card(ctx):
     if ctx.mis_id:
         return ctx.mis_id
@@ -1546,6 +1601,7 @@ ROUTES = [
     ("GET", r"/v1/patient/clinics", r_p_clinics, True),
     ("GET", r"/v1/patient/profile", r_p_profile, True),
     ("GET", r"/v1/patient/booking/services", r_p_booking_services, True),
+    ("GET", r"/v1/patient/doctors", r_p_doctors, True),
     ("GET", r"/v1/patient/booking/staff", r_p_booking_staff, True),
     ("GET", r"/v1/patient/booking/slots", r_p_booking_slots, True),
     ("POST", r"/v1/patient/appointments", r_p_appointment_create, True),

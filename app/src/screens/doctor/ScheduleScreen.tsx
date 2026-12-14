@@ -25,6 +25,7 @@ export default function ScheduleScreen({ navigation }: any) {
   const withQ = active.filter((a) => a.questionnaire_filled).length;
   const hours = sch.data?.worktime.map((w) => `${fmtTime(w.from)}–${fmtTime(w.to)}`).join(', ');
   // «Сейчас» — первый за сегодня приём без подписанного протокола
+  const gaps = freeWindows(sch.data?.worktime || [], active);
   const nowId = day === todayKz() ? active.find((a) => a.protocol_status !== 'signed' && a.visit_state !== 'no_show')?.id : undefined;
 
   return (
@@ -60,6 +61,13 @@ export default function ScheduleScreen({ navigation }: any) {
         <Stat n={done} label="подписано" />
         <Stat n={withQ} label="с анкетой" blue />
       </View>
+
+      {gaps.length ? (
+        <View style={st.gaps} accessibilityLabel={`Свободные окна: ${gaps.join(', ')}`}>
+          <Icon name="time-outline" size={18} color={C.primaryDark} />
+          <Text style={st.gapsText}>Свободно: <Text style={{ fontWeight: '800' }}>{gaps.join(' · ')}</Text></Text>
+        </View>
+      ) : null}
 
       {sch.error ? <ErrorBox text={sch.error} onRetry={sch.reload} /> : null}
       {!sch.data && sch.loading ? <Loader text="Загружаем расписание из МИС" /> : null}
@@ -103,6 +111,26 @@ export default function ScheduleScreen({ navigation }: any) {
   );
 }
 
+// Окна от 30 минут внутри рабочего времени, не занятые записями из МИС
+function freeWindows(wt: { from: string; to: string }[], items: Appointment[]) {
+  const m = (iso: string) => { const t = iso.slice(11, 16); return Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)); };
+  const hm = (x: number) => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+  const busy = items.map((a) => [m(a.start), m(a.end)] as [number, number]).sort((a, b) => a[0] - b[0]);
+  const out: string[] = [];
+  for (const w of wt) {
+    if (!w.from || !w.to) continue;
+    let cur = m(w.from);
+    const end = m(w.to);
+    for (const [b0, b1] of busy) {
+      if (b1 <= cur || b0 >= end) continue;
+      if (b0 - cur >= 30) out.push(`${hm(cur)}–${hm(b0)}`);
+      cur = Math.max(cur, b1);
+    }
+    if (end - cur >= 30) out.push(`${hm(cur)}–${hm(end)}`);
+  }
+  return out.slice(0, 4);
+}
+
 function Stat({ n, label, blue }: { n: number; label: string; blue?: boolean }) {
   return (
     <View style={st.stat}>
@@ -120,6 +148,8 @@ const st = StyleSheet.create({
   dayW: { fontSize: F.tiny, color: C.sub, fontWeight: '600' },
   dayN: { fontSize: F.h2 - 2, color: C.text, fontWeight: '800', marginTop: 1 },
   dot: { width: 5, height: 5, borderRadius: 3, marginTop: 3 },
+  gaps: { flexDirection: 'row', alignItems: 'center', gap: S.s, backgroundColor: C.primarySoft, borderRadius: R.m, paddingHorizontal: S.m, paddingVertical: S.m - 2, marginBottom: S.l, marginTop: -S.s },
+  gapsText: { flex: 1, fontSize: F.small, color: C.primaryDark, fontWeight: '600' },
   stats: { flexDirection: 'row', gap: S.s, marginTop: S.l, marginBottom: S.l },
   stat: { flex: 1, backgroundColor: C.card, borderRadius: R.m, borderWidth: 1, borderColor: C.border, padding: S.m },
   statN: { fontSize: 26, fontWeight: '800', color: C.text, letterSpacing: -0.6 },

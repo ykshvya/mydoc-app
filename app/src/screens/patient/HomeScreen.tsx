@@ -32,7 +32,7 @@ export default function HomeScreen({ navigation }: any) {
     { icon: 'calendar-outline', label: 'Запись', color: C.brand, go: () => navigation.navigate('Booking') },
     { icon: 'document-text-outline', label: 'Медкарта', color: C.primary, go: () => navigation.navigate('Records') },
     { icon: 'time-outline', label: 'История', color: C.primary, go: () => navigation.navigate('History') },
-    { icon: 'card-outline', label: 'Оплата', color: C.primary, go: () => navigation.navigate('Payments') },
+    { icon: 'people-outline', label: 'Врачи', color: C.primary, go: () => navigation.navigate('Doctors') },
   ];
 
   return (

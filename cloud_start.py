@@ -50,7 +50,11 @@ import gateway  # noqa: E402
 gateway.init()
 if real:
     # пароли задаются сразу, связка с картами МИС — в фоне (лимит API 1 запрос в 2 с)
-    threading.Thread(target=gateway.seed_accounts, daemon=True).start()
+    def _warm():
+        gateway.seed_accounts()
+        for cid in gateway.CFG.clients:  # каталог врачей собираем заранее, чтобы на показе он открылся сразу
+            gateway.warm_catalog(cid)
+    threading.Thread(target=_warm, daemon=True).start()
 else:
     gateway.seed_demo()
 port = int(env.get("PORT", "8080"))

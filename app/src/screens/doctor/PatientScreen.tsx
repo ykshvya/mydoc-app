@@ -4,9 +4,10 @@ import { api, errorText } from '../../api/client';
 import { Appointment, MedFile, Protocol } from '../../api/types';
 import { Gallery } from '../../components/common';
 import { useNoScreenshots } from '../../security/AppLock';
-import { Badge, Card, Empty, ErrorBox, KV, Loader, Row, Screen, Section, Segmented, T, Title } from '../../ui/components';
+import { Badge, Button, Card, Empty, ErrorBox, KV, Loader, Row, Screen, Section, Segmented, T, Title } from '../../ui/components';
 import { C, F, num, R, S } from '../../ui/theme';
 import { fmtDate, fmtShort, fmtTime } from '../../utils/format';
+import { openUrl } from '../../platform/openUrl';
 
 interface History {
   visits: Appointment[];
@@ -40,6 +41,12 @@ export default function PatientScreen({ route, navigation }: any) {
         <KV k="Дата рождения" v={p.dob} />
         <KV k="Телефон" v={p.phone ? '+' + p.phone : ''} />
         <KV k="Адрес" v={p.address} />
+        {p.phone ? (
+          <Row style={{ gap: S.s, marginTop: S.m }}>
+            <Button title="Позвонить" kind="light" small icon="call-outline" style={{ flex: 1 }} onPress={() => openUrl(`tel:+${p.phone}`)} />
+            <Button title="WhatsApp" kind="light" small icon="logo-whatsapp" style={{ flex: 1 }} onPress={() => openUrl(`https://wa.me/${p.phone}`)} />
+          </Row>
+        ) : null}
       </Card>
       <Summary h={h} />
       <View style={{ marginTop: S.s }}>
