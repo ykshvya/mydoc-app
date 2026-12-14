@@ -113,14 +113,21 @@ class MyDocClient:
         q = dict(query or {})
         out = []
         for _ in range(max_pages):
-            p = self.get(path, q, cache=cache)
+            try:
+                p = self.get(path, q, cache=cache)
+            except MisError as e:
+                # МИС отвечает 404 «данные не найдены» на пустую выборку — для списка это просто пусто
+                if e.status == 404 or "не найден" in (e.message or "").lower():
+                    break
+                raise
             rows = self.data(p) or []
             if isinstance(rows, dict):
                 rows = [rows]
             out.extend(rows)
-            if isinstance(p, dict) and p.get("HasMore") and p.get("NextCursor") is not None:
-                q["cursor"] = p["NextCursor"]
-            elif isinstance(p, dict) and p.get("TotalPages") and int(q.get("page", 1)) < int(p["TotalPages"]):
+            pg = (p.get("Pagination") or p.get("pagination") or p) if isinstance(p, dict) else {}
+            if isinstance(pg, dict) and pg.get("HasMore") and pg.get("NextCursor") not in (None, ""):
+                q["cursor"] = pg["NextCursor"]
+            elif isinstance(pg, dict) and pg.get("TotalPages") and int(q.get("page", 1)) < int(pg["TotalPages"]):
                 q["page"] = int(q.get("page", 1)) + 1
             else:
                 break

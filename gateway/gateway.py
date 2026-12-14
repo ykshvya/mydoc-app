@@ -195,14 +195,22 @@ def iso_day(v):
         return None
 
 
-def rec_start(rec):
+def rec_time(rec, key):
+    """В API MyDoc timefrom/timeto — полные unix-метки; в старом формате — время суток при дне day."""
+    v = rec.get(key)
+    if isinstance(v, (int, float)) or (isinstance(v, str) and v.strip().isdigit()):
+        if int(v) > 2 * 86400:
+            return dt.datetime.fromtimestamp(int(v), TZ)
     d = parse_day(rec["day"])
-    return dt.datetime(d.year, d.month, d.day, tzinfo=TZ) + dt.timedelta(seconds=to_sec(rec.get("timefrom")))
+    return dt.datetime(d.year, d.month, d.day, tzinfo=TZ) + dt.timedelta(seconds=to_sec(v))
+
+
+def rec_start(rec):
+    return rec_time(rec, "timefrom")
 
 
 def rec_end(rec):
-    d = parse_day(rec["day"])
-    return dt.datetime(d.year, d.month, d.day, tzinfo=TZ) + dt.timedelta(seconds=to_sec(rec.get("timeto")))
+    return rec_time(rec, "timeto")
 
 
 def now():
@@ -1044,7 +1052,7 @@ def r_d_schedule(ctx):
     umap, smap = users_map(ctx.clinic), services_map(ctx.clinic)
     bmap = {int(b["id"]): b for b in branches(ctx.clinic)}
     items = []
-    for r in sorted(rows, key=lambda r: to_sec(r.get("timefrom"))):
+    for r in sorted(rows, key=lambda r: rec_start(r)):
         a = appt_out(ctx.clinic, r, umap, smap, bmap)
         p = pats.get(int(r["patient_id"]), {})
         a["patient"] = {"id": int(r["patient_id"]), "fio": p.get("fio", ""), "dob": p.get("dob")}
@@ -1353,7 +1361,7 @@ def page_admin(ctx):
     parts = []
     for cid in CFG.clients:
         try:
-            recs = [r for r in journal(cid) if str(r["day"])[:10] in days]
+            recs = [r for r in journal(cid) if iso_day(r["day"]) in days]
             umap = users_map(cid)
             pats = patients_by_ids(cid, [r["patient_id"] for r in recs])
             smap = services_map(cid)
@@ -1361,11 +1369,11 @@ def page_admin(ctx):
             parts.append(f"<h2>{html.escape(CFG.clinics[cid]['name'])}</h2><p class=err>{html.escape(e.message)}</p>")
             continue
         rows = []
-        for r in sorted(recs, key=lambda r: (str(r["day"]), to_sec(r.get("timefrom")))):
+        for r in sorted(recs, key=lambda r: rec_start(r)):
             p = DB.one("SELECT status FROM protocols WHERE clinic_id=? AND journal_id=?", (cid, int(r["id"])))
             cancelled = int(r.get("rec_status", 1)) == 0
             rows.append(
-                f"<tr class='{'x' if cancelled else ''}'><td>{r['id']}</td><td>{r['day']} {str(r['timefrom'])[:5]}</td>"
+                f"<tr class='{'x' if cancelled else ''}'><td>{r['id']}</td><td>{rec_start(r).strftime('%Y-%m-%d %H:%M')}</td>"
                 f"<td>{html.escape(pats.get(int(r['patient_id']), {}).get('fio', str(r['patient_id'])))}</td>"
                 f"<td>{html.escape(umap.get(int(r['master_id']), {}).get('fullname', ''))}</td>"
                 f"<td>{html.escape(', '.join(smap.get(int(d['service_id']), {}).get('name', '') for d in r.get('details', [])))}</td>"
