@@ -318,7 +318,25 @@ def send_push(account_id):
 
 def whatsapp(phone, text):
     DB.outbox_add("whatsapp", phone, text)
-    print(f"[WhatsApp → +{phone}] {text}")
+    inst, tok = os.environ.get("GREEN_API_INSTANCE", ""), os.environ.get("GREEN_API_TOKEN", "")
+    if not (inst and tok):
+        # на демо-стенде текст виден в логах для проверки; с реальной МИС пароли в логи не пишем
+        print(f"[WhatsApp → +{phone}] {text}" if CFG.demo or not os.environ.get("MYDOC_REAL") else
+              f"[WhatsApp → …{phone[-4:]}] сообщение в очереди (Green API не настроен)")
+        return
+    # действующая интеграция клиники: Green API (https://green-api.com), отправка в фоне — запрос пациента не ждёт
+    base = os.environ.get("GREEN_API_URL", "https://api.green-api.com").rstrip("/")
+
+    def send():
+        try:
+            req = urllib.request.Request(f"{base}/waInstance{inst}/sendMessage/{tok}", method="POST",
+                                         data=json.dumps({"chatId": f"{phone}@c.us", "message": text}).encode(),
+                                         headers={"Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=15).read()
+            print(f"[WhatsApp → …{phone[-4:]}] отправлено через Green API")
+        except Exception as e:  # noqa: BLE001
+            print(f"[!] Green API: {type(e).__name__}")
+    threading.Thread(target=send, daemon=True).start()
 
 
 # ======================= контекст запроса =======================
