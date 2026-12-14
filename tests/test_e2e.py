@@ -506,3 +506,32 @@ class ExpoGoAndApk(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class RealModeSeed(unittest.TestCase):
+    """Вход по выданным заказчиком учёткам: пароль из SEED_ACCOUNTS, карта пациента — по телефону в МИС."""
+
+    def test_seed_patient_and_doctor(self):
+        os.environ["SEED_ACCOUNTS"] = "+7 (701) 000-00-02:Real-Pass1; +79991234561:Doc-Pass2:doctor:12"
+        try:
+            gateway.seed_accounts()
+        finally:
+            del os.environ["SEED_ACCOUNTS"]
+        tok, res = login("87010000002", "Real-Pass1")
+        self.assertEqual([c["clinic_id"] for c in res["me"]["roles"]["patient"]], ["c1"])
+        st, prof = call("GET", "/v1/patient/profile", token=tok, clinic="c1")
+        self.assertEqual(st, 200, prof)
+        tok, res = login("+79991234561", "Doc-Pass2")
+        self.assertTrue(res["me"]["roles"]["doctor"])
+
+    def test_pay_page_without_cash_does_not_post(self):
+        c = gateway.CFG.clinics["c1"]
+        saved = c.pop("cash_by_branch")
+        try:
+            gateway.DB.x("INSERT OR REPLACE INTO pay_sessions(token, clinic_id, patient_id, journal_id, branch_id, master_id,"
+                         " amount, status, created) VALUES('t-nocash','c1',101,1,1,11,5000,'new',0)")
+            code, page = gateway.page_pay("t-nocash", confirm=True)
+            self.assertIn("в клинике", page)
+            self.assertEqual(gateway.DB.one("SELECT status FROM pay_sessions WHERE token='t-nocash'")["status"], "new")
+        finally:
+            c["cash_by_branch"] = saved

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Appointment, RecordItem } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { AppointmentCard, ClinicSwitcher, TicketCard } from '../../components/common';
@@ -21,6 +21,8 @@ export default function HomeScreen({ navigation }: any) {
   const up = useApi<{ items: Appointment[] }>('/v1/patient/appointments?scope=upcoming');
   const notes = useApi<{ unread: number }>('/v1/notifications?role=patient');
   const rec = useApi<{ items: RecordItem[] }>('/v1/patient/records');
+  const past = useApi<{ items: Appointment[] }>('/v1/patient/appointments?scope=past');
+  const myDoctors = doctorsFrom(past.data?.items || []);
   const [next, ...rest] = up.data?.items || [];
   const recent = (rec.data?.items || []).slice(0, 3);
 
@@ -34,7 +36,7 @@ export default function HomeScreen({ navigation }: any) {
   ];
 
   return (
-    <Screen edges={['top']} refreshing={up.loading} onRefresh={() => { up.reload(); notes.reload(); rec.reload(); }}>
+    <Screen edges={['top']} refreshing={up.loading} onRefresh={() => { up.reload(); notes.reload(); rec.reload(); past.reload(); }}>
       <View style={st.header}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={st.hello} numberOfLines={1}>{greeting()}</Text>
@@ -77,6 +79,32 @@ export default function HomeScreen({ navigation }: any) {
         </>
       ) : null}
 
+      {myDoctors.length ? (
+        <>
+          <Section>Мои врачи</Section>
+          {/* врачи из реальной истории посещений: повторная запись в одно касание */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -S.xl }}
+                      contentContainerStyle={{ paddingHorizontal: S.xl, gap: S.m }}>
+            {myDoctors.map((d) => (
+              <View key={d.last.doctor.id} style={st.doc}>
+                <View style={st.docTop}>
+                  <View style={st.avatar}><Text style={st.avatarText}>{initials(d.last.doctor.name)}</Text></View>
+                  <Text style={[st.visits, { fontVariant: ['tabular-nums'] }]}>{visitsWord(d.count)}</Text>
+                </View>
+                <Text style={st.docName} numberOfLines={2}>{d.last.doctor.name}</Text>
+                <Text style={st.docSub} numberOfLines={1}>{d.last.services.map((x) => x.name).join(', ') || 'Приём'}</Text>
+                <Text style={st.docSub} numberOfLines={1}>Последний визит {fmtShort(d.last.start)}</Text>
+                <Button title="Записаться снова" kind="secondary" small style={{ marginTop: S.m }}
+                        onPress={() => navigation.navigate('Booking', {
+                          clinicId: d.last.clinic_id,
+                          repeat: { branchId: d.last.branch.id, serviceId: d.last.services[0]?.id, doctorId: d.last.doctor.id },
+                        })} />
+              </View>
+            ))}
+          </ScrollView>
+        </>
+      ) : null}
+
       {recent.length ? (
         <>
           <Section action={<Pressable accessibilityRole="button" hitSlop={10} onPress={() => navigation.navigate('Records')}><Text style={st.link}>Все</Text></Pressable>}>
@@ -102,7 +130,39 @@ export default function HomeScreen({ navigation }: any) {
   );
 }
 
+// Врачи, у которых пациент уже был: по последнему визиту, самые частые — первыми
+function doctorsFrom(items: Appointment[]) {
+  const by = new Map<number, { last: Appointment; count: number }>();
+  for (const a of items) {
+    if (a.cancelled || !a.doctor?.id) continue;
+    const cur = by.get(a.doctor.id);
+    if (!cur) by.set(a.doctor.id, { last: a, count: 1 });
+    else {
+      cur.count += 1;
+      if (a.start > cur.last.start) cur.last = a;
+    }
+  }
+  return [...by.values()].sort((x, y) => y.count - x.count || (y.last.start > x.last.start ? 1 : -1)).slice(0, 6);
+}
+
+function initials(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+}
+
+function visitsWord(n: number) {
+  const m10 = n % 10, m100 = n % 100;
+  const w = m10 === 1 && m100 !== 11 ? 'визит' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'визита' : 'визитов';
+  return `${n} ${w}`;
+}
+
 const st = StyleSheet.create({
+  doc: { width: 220, backgroundColor: C.card, borderRadius: R.l, borderWidth: 1, borderColor: C.border, padding: S.l },
+  docTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: S.m },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontSize: F.body, fontWeight: '800', color: C.primaryDark },
+  visits: { fontSize: F.tiny, fontWeight: '700', color: C.sub },
+  docName: { fontSize: F.body, fontWeight: '800', color: C.text, minHeight: 42, lineHeight: 21 },
+  docSub: { fontSize: F.small - 1, color: C.sub, marginTop: 3, fontWeight: '500' },
   header: { flexDirection: 'row', alignItems: 'center', gap: S.m, marginTop: S.s, marginBottom: S.l },
   hello: { fontSize: F.h2 + 2, fontWeight: '800', color: C.text, letterSpacing: -0.5, marginBottom: 2 },
   actions: { flexDirection: 'row', gap: S.s, marginTop: S.xs },

@@ -84,6 +84,25 @@ export default function BookingScreen({ navigation, route }: any) {
 
   const pickDoctor = (d: Staff) => { setDoctor(d); loadSlots(d); };
 
+  // «Записаться снова»: проходим филиал → услугу → врача сами и сразу показываем свободное время
+  const repeat = useRef<{ branchId: number; serviceId?: number; doctorId: number } | null>(route.params?.repeat || null);
+  const currentClinicR = clinics?.find((c) => c.id === clinic);
+  useEffect(() => {
+    const r = repeat.current;
+    if (!r || busy) return;
+    if (!branch && currentClinicR) {
+      const b = currentClinicR.branches.find((x) => x.id === r.branchId);
+      if (b) pickBranch(b); else repeat.current = null;
+    } else if (branch && services && !service) {
+      const sv = services.find((x) => x.id === r.serviceId) || (services.length === 1 ? services[0] : undefined);
+      if (sv) pickService(sv); else repeat.current = null;
+    } else if (service && staff && !doctor) {
+      const d = staff.find((x) => x.id === r.doctorId);
+      repeat.current = null;
+      if (d) pickDoctor(d);
+    }
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
   const confirm = () =>
     guard(async () => {
       const a = await api('POST', '/v1/patient/appointments', {

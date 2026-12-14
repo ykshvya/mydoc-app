@@ -15,6 +15,13 @@ env = os.environ
 
 real = env.get("MYDOC_REAL") == "1"
 env.setdefault("DEMO_MODE", "0" if real else "1")  # гостевой вход — только на эмуляторе
+if real:
+    # на реальной МИС гостевой вход создавал бы карты в живой клинике — выключаем всегда, как и админку эмулятора
+    env["DEMO_MODE"] = "0"
+    env["ADMIN_ALLOW_REMOTE"] = "0"
+    # реальные клиники MyDoc: MYDOC_TOKEN (и при необходимости MYDOC_TOKEN_2), адрес API — MYDOC_BASE_URL
+    env.setdefault("CLINICS_FILE", "clinics.real.json")
+    env.setdefault("MYDOC_BASE_URL", "https://api.my-doc.kz/api")
 env.setdefault("TRUST_PROXY", "1")          # за балансировщиком облака
 env.setdefault("GATEWAY_QUIET", "0")
 env.setdefault("WEB_DIR", os.path.join(ROOT, "web"))
@@ -41,7 +48,10 @@ sys.path.insert(0, os.path.join(ROOT, "gateway"))
 import gateway  # noqa: E402
 
 gateway.init()
-if not real:
+if real:
+    # пароли задаются сразу, связка с картами МИС — в фоне (лимит API 1 запрос в 2 с)
+    threading.Thread(target=gateway.seed_accounts, daemon=True).start()
+else:
     gateway.seed_demo()
 port = int(env.get("PORT", "8080"))
 print(f"Демо-стенд: порт {port}, веб-версия: {'есть' if os.path.isdir(env['WEB_DIR']) else 'нет (только API и /jury)'}")

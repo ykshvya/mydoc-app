@@ -90,8 +90,12 @@ def load_env(path):
 class Config:
     def __init__(self):
         load_env(os.path.join(HERE, ".env"))
-        with open(os.path.join(HERE, "clinics.json"), encoding="utf-8") as f:
+        # clinics.json — тестовые клиники эмулятора; clinics.real.json — реальные клиники MyDoc (CLINICS_FILE)
+        with open(os.path.join(HERE, os.environ.get("CLINICS_FILE", "clinics.json")), encoding="utf-8") as f:
             self.clinics = {c["id"]: c for c in json.load(f)["clinics"]}
+        for c in self.clinics.values():
+            if c.get("name_env") and os.environ.get(c["name_env"]):
+                c["name"] = os.environ[c["name_env"]]
         self.base_url = os.environ.get("MYDOC_BASE_URL", "http://127.0.0.1:8090/api")
         self.min_interval = float(os.environ.get("MYDOC_MIN_INTERVAL", "2.1"))
         self.db_path = os.environ.get("GATEWAY_DB", os.path.join(HERE, "gateway.sqlite3"))
@@ -216,6 +220,14 @@ def branches(cid):
     return mis(client(cid).list_all, "branches")
 
 
+def branch_address(cid, b):
+    """Адрес филиала: из настроек клиники, иначе из ответа МИС."""
+    if not b:
+        return ""
+    return (CFG.clinics[cid].get("addresses", {}).get(str(b.get("id")))
+            or b.get("address") or b.get("fact_address") or b.get("addr") or "")
+
+
 def users_map(cid):
     return {int(u["id"]): u for u in mis(client(cid).list_all, "users")}
 
@@ -260,7 +272,7 @@ def appt_out(cid, rec, umap=None, smap=None, bmap=None, extra=True):
     out = {
         "id": int(rec["id"]), "clinic_id": cid, "clinic_name": CFG.clinics[cid]["name"],
         "branch": {"id": int(rec["branch_id"]), "name": bmap.get(int(rec["branch_id"]), {}).get("name", ""),
-                   "address": CFG.clinics[cid].get("addresses", {}).get(str(rec["branch_id"]), "")},
+                   "address": branch_address(cid, bmap.get(int(rec["branch_id"]), {}))},
         "doctor": {"id": int(rec["master_id"]), "name": umap.get(int(rec["master_id"]), {}).get("fullname", "")},
         "services": svcs, "total_cost": sum((s["cost"] or 0) for s in svcs),
         "start": start.isoformat(), "end": rec_end(rec).isoformat(),
@@ -561,7 +573,7 @@ def r_clinics(ctx):
     for cid in CFG.clients:
         out.append({"id": cid, "name": CFG.clinics[cid]["name"],
                     "branches": [{"id": int(b["id"]), "name": b["name"],
-                                  "address": CFG.clinics[cid].get("addresses", {}).get(str(b["id"]), "")} for b in branches(cid)]})
+                                  "address": branch_address(cid, b)} for b in branches(cid)]})
     return {"items": out}
 
 
@@ -1160,9 +1172,15 @@ def page_pay(token, confirm=False):
     s = DB.one("SELECT * FROM pay_sessions WHERE token=?", (token,))
     if not s:
         return 404, "<h2>Платёж не найден</h2>"
+    c = CFG.clinics[s["clinic_id"]]
+    cash = c.get("cash_by_branch", {}).get(str(s["branch_id"]))
+    if cash is None:
+        # реальная клиника без настроенной кассы: платёж в учёт клиники не проводим
+        return 200, ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+                     "<body style='font-family:system-ui;max-width:420px;margin:40px auto;padding:0 20px;text-align:center'>"
+                     f"<h2>Оплата {s['amount']} ₸</h2><p>Онлайн-оплата для этой клиники подключается через Kaspi MyDoc. "
+                     "Сейчас оплатить можно в клинике.</p>")
     if confirm and s["status"] == "new":
-        c = CFG.clinics[s["clinic_id"]]
-        cash = c.get("cash_by_branch", {}).get(str(s["branch_id"]))
         mis(client(s["clinic_id"]).post, "payments", {
             "number": f"app-{token}", "branch_id": s["branch_id"], "cl_id": s["patient_id"], "record_id": s["journal_id"],
             "cash_id": cash, "master_id": s["master_id"], "isProduct": 0, "money": s["amount"],
@@ -1811,6 +1829,48 @@ def init():
     global CFG, DB
     CFG = Config()
     DB = Store(CFG.db_path)
+
+
+def phone_or_none(v):
+    try:
+        return norm_phone(v) if v else None
+    except HttpError:
+        return None
+
+
+def seed_accounts():
+    """Учётки для входа в реальную МИС из переменной SEED_ACCOUNTS (пароли не хранятся в коде).
+
+    Формат: «телефон:пароль» через «;». Пациента находим по телефону в каждой клинике.
+    Врача — по логину сотрудника в МИС (совпадает с телефоном) или явно: «телефон:пароль:doctor:id».
+    """
+    raw = os.environ.get("SEED_ACCOUNTS", "").strip()
+    for item in [x.strip() for x in raw.split(";") if x.strip()]:
+        parts = item.split(":")
+        if len(parts) < 2:
+            continue
+        phone, pw = norm_phone(parts[0]), parts[1]
+        acc = DB.ensure_account(phone)
+        DB.set_password(acc["id"], pw)
+        found = []
+        if len(parts) >= 4 and parts[2] == "doctor":
+            for cid in CFG.clients:
+                DB.link(acc["id"], cid, "doctor", int(parts[3]))
+                found.append(f"{cid}:врач")
+        else:
+            for cid, pid in find_patient_everywhere(phone):
+                DB.link(acc["id"], cid, "patient", pid)
+                found.append(f"{cid}:пациент")
+            for cid in CFG.clients:
+                try:
+                    staff = mis(client(cid).list_all, "users")
+                except HttpError:
+                    continue
+                for u in staff:
+                    if phone in (phone_or_none(u.get("username")), phone_or_none(u.get("phone"))):
+                        DB.link(acc["id"], cid, "doctor", int(u["id"]))
+                        found.append(f"{cid}:врач")
+        print(f"Учётка …{phone[-4:]}: {', '.join(found) or 'в МИС не найдена — укажите «телефон:пароль:doctor:id»'}")
 
 
 def seed_demo():

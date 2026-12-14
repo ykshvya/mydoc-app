@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { api, errorText } from '../../api/client';
 import { Appointment, MedFile, Protocol } from '../../api/types';
 import { Gallery } from '../../components/common';
 import { useNoScreenshots } from '../../security/AppLock';
-import { Badge, Card, Chip, Empty, ErrorBox, KV, Loader, Row, Screen, Section, T, Title } from '../../ui/components';
-import { S } from '../../ui/theme';
-import { fmtDate, fmtTime } from '../../utils/format';
+import { Badge, Card, Empty, ErrorBox, KV, Loader, Row, Screen, Section, Segmented, T, Title } from '../../ui/components';
+import { C, F, num, R, S } from '../../ui/theme';
+import { fmtDate, fmtShort, fmtTime } from '../../utils/format';
 
 interface History {
   visits: Appointment[];
@@ -40,11 +41,14 @@ export default function PatientScreen({ route, navigation }: any) {
         <KV k="Телефон" v={p.phone ? '+' + p.phone : ''} />
         <KV k="Адрес" v={p.address} />
       </Card>
-      <Row style={{ marginVertical: S.s, flexWrap: 'wrap' }}>
-        <Chip label={`Заключения (${h.protocols.length + h.mis_records.length})`} active={tab === 'records'} onPress={() => setTab('records')} />
-        <Chip label={`Визиты (${h.visits.length})`} active={tab === 'visits'} onPress={() => setTab('visits')} />
-        <Chip label={`Файлы (${h.files.length})`} active={tab === 'files'} onPress={() => setTab('files')} />
-      </Row>
+      <Summary h={h} />
+      <View style={{ marginTop: S.s }}>
+        <Segmented value={tab} onChange={setTab} options={[
+          { value: 'records', label: `Заключения ${h.protocols.length + h.mis_records.length}` },
+          { value: 'visits', label: `Визиты ${h.visits.length}` },
+          { value: 'files', label: `Файлы ${h.files.length}` },
+        ]} />
+      </View>
 
       {tab === 'records' ? (
         <>
@@ -86,3 +90,45 @@ export default function PatientScreen({ route, navigation }: any) {
     </Screen>
   );
 }
+
+// «Пациент за 5 секунд»: сводка по реальной истории из МИС перед началом приёма
+function Summary({ h }: { h: History }) {
+  const done = h.visits.filter((v) => !v.cancelled && v.past);
+  if (!done.length) return null;
+  const sorted = [...done].sort((a, b) => (a.start < b.start ? -1 : 1));
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  const freq = new Map<string, number>();
+  for (const v of done) for (const sv of v.services) freq.set(sv.name, (freq.get(sv.name) || 0) + 1);
+  const top = [...freq.entries()].sort((a, b) => b[1] - a[1])[0];
+  const noShow = h.visits.filter((v) => v.visit_state === 'no_show').length;
+  return (
+    <Card>
+      <Text style={st.title}>Пациент в цифрах</Text>
+      <View style={st.row}>
+        <Cell n={String(done.length)} label="визитов" />
+        <Cell n={first.start.slice(0, 4)} label="с нами с" />
+        <Cell n={fmtShort(last.start)} label="последний" />
+      </View>
+      {top ? <T small sub style={{ marginTop: S.m }}>Чаще всего: <T small bold>{top[0]}</T>{top[1] > 1 ? ` · ${top[1]} раза` : ''}</T> : null}
+      {noShow ? <T small style={{ marginTop: 4, color: C.brandText }}>Не пришёл на приём: {noShow}</T> : null}
+    </Card>
+  );
+}
+
+function Cell({ n, label }: { n: string; label: string }) {
+  return (
+    <View style={st.cell}>
+      <Text style={[st.n, num]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{n}</Text>
+      <Text style={st.l} numberOfLines={1}>{label}</Text>
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  title: { fontSize: F.h3, fontWeight: '800', color: C.text, marginBottom: S.m },
+  row: { flexDirection: 'row', gap: S.s },
+  cell: { flex: 1, minWidth: 0, backgroundColor: C.bg, borderRadius: R.m, padding: S.m },
+  n: { fontSize: F.h3, fontWeight: '800', color: C.primary },
+  l: { fontSize: F.tiny, color: C.sub, fontWeight: '600', marginTop: 2 },
+});

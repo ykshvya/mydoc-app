@@ -1,0 +1,22 @@
+{
+  "clinics": [
+    {
+      "id": "md",
+      "name": "Клиника MD",
+      "name_env": "MYDOC_CLINIC_NAME",
+      "token_env": "MYDOC_TOKEN",
+      "cancel_before_hours": 2,
+      "country_id": 1,
+      "source": 1
+    },
+    {
+      "id": "md2",
+      "name": "Клиника MD — 2",
+      "name_env": "MYDOC_CLINIC2_NAME",
+      "token_env": "MYDOC_TOKEN_2",
+      "cancel_before_hours": 2,
+      "country_id": 1,
+      "source": 1
+    }
+  ]
+}
