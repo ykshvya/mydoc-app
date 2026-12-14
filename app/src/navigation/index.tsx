@@ -20,6 +20,7 @@ import AppointmentScreen from '../screens/patient/AppointmentScreen';
 import BookingScreen from '../screens/patient/BookingScreen';
 import HistoryScreen from '../screens/patient/HistoryScreen';
 import DoctorsScreen from '../screens/patient/DoctorsScreen';
+import AssistantScreen from '../screens/patient/AssistantScreen';
 import HomeScreen from '../screens/patient/HomeScreen';
 import PaymentsScreen from '../screens/patient/PaymentsScreen';
 import ProtocolScreen, { VisitScreen } from '../screens/patient/ProtocolScreen';
@@ -134,6 +135,7 @@ export default function RootNavigation() {
             <Stack.Screen name="Questionnaire" component={QuestionnaireScreen} options={{ title: 'Анкета' }} />
             <Stack.Screen name="History" component={HistoryScreen} options={{ title: 'История посещений' }} />
             <Stack.Screen name="Doctors" component={DoctorsScreen} options={{ title: 'Врачи клиники' }} />
+            <Stack.Screen name="Assistant" component={AssistantScreen} options={{ title: 'Подбор врача' }} />
             <Stack.Screen name="Protocol" component={ProtocolScreen} options={{ title: 'Заключение' }} />
             <Stack.Screen name="Visit" component={VisitScreen} options={{ title: 'Приём' }} />
             <Stack.Screen name="FileView" component={FileViewScreen} options={{ title: 'Документ' }} />

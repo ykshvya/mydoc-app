@@ -72,6 +72,17 @@ export default function HomeScreen({ navigation }: any) {
         ))}
       </View>
 
+      <Pressable accessibilityRole="button" accessibilityLabel="Подобрать врача по жалобам"
+                 onPress={() => { tap(); navigation.navigate('Assistant'); }}
+                 style={({ pressed }) => [st.ai, pressed && { opacity: 0.85 }]}>
+        <View style={st.aiIcon}><Icon name="sparkles" size={22} color="#FFFFFF" /></View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={st.aiTitle}>Не знаете, к какому врачу?</Text>
+          <Text style={st.aiSub}>Опишите, что беспокоит, — ИИ подберёт специалиста</Text>
+        </View>
+        <Icon name="chevron-forward" size={20} color={C.primaryDark} />
+      </Pressable>
+
       {rest.length ? (
         <>
           <Section>Ещё запланировано</Section>
@@ -156,6 +167,10 @@ function visitsWord(n: number) {
 }
 
 const st = StyleSheet.create({
+  ai: { flexDirection: 'row', alignItems: 'center', gap: S.m, backgroundColor: C.primarySoft, borderRadius: R.l, padding: S.l, marginTop: S.l },
+  aiIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
+  aiTitle: { fontSize: F.body, fontWeight: '800', color: C.text },
+  aiSub: { fontSize: F.small, color: C.primaryDark, marginTop: 2, fontWeight: '600' },
   doc: { width: 220, backgroundColor: C.card, borderRadius: R.l, borderWidth: 1, borderColor: C.border, padding: S.l },
   docTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: S.m },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' },

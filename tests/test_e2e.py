@@ -551,3 +551,69 @@ class DoctorsCatalog(unittest.TestCase):
         self.assertIn("Ахметов Ерлан Серикович", names)
         d = next(x for x in r["items"] if x["name"] == "Ахметов Ерлан Серикович")
         self.assertTrue(d["position"] and d["services"] and d["branches"])
+
+
+class AiFeatures(unittest.TestCase):
+    """ИИ-навигатор и подготовка врача: с моделью (фейковый OpenAI-совместимый сервер) и без ключа."""
+
+    @classmethod
+    def setUpClass(cls):
+        from http.server import BaseHTTPRequestHandler
+
+        class Fake(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                sys_ = body["messages"][0]["content"]
+                cls.seen = body["messages"][1]["content"]
+                if "навигатор" in sys_:
+                    content = '{"specialty": "Врач УЗИ", "reason": "Нужно УЗИ", "urgent": false, "prepare": ["Натощак"]}'
+                else:
+                    content = '{"summary": "Боль в горле", "ask": ["Температура?"], "flags": []}'
+                out = json.dumps({"choices": [{"message": {"content": content}}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(out)
+
+        cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.url = f"http://127.0.0.1:{cls.srv.server_address[1]}/v1"
+
+    def test_triage_with_model_returns_real_doctors(self):
+        os.environ.update(AI_API_KEY="k", AI_BASE_URL=self.url)
+        try:
+            tok, _ = login("77010000001", "patient123")
+            st, r = call("POST", "/v1/patient/ai/triage", {"text": "болит живот, хочу проверить"}, token=tok, clinic="c1")
+        finally:
+            del os.environ["AI_API_KEY"], os.environ["AI_BASE_URL"]
+        self.assertEqual(st, 200, r)
+        self.assertEqual((r["source"], r["specialty"]), ("ai", "Врач УЗИ"))
+        self.assertTrue(r["doctors"] and all(d["position"] == "Врач УЗИ" for d in r["doctors"]))
+        self.assertNotIn("7701", self.seen)  # в модель не уходит телефон
+
+    def test_triage_without_key_and_urgent(self):
+        tok, _ = login("77010000001", "patient123")
+        st, r = call("POST", "/v1/patient/ai/triage", {"text": "сильно давит в груди, задыхаюсь"}, token=tok, clinic="c1")
+        self.assertEqual(st, 200, r)
+        self.assertEqual(r["source"], "rules")
+        self.assertTrue(r["urgent"])
+
+    def test_doctor_brief_only_own_appointment(self):
+        tok, _ = login("77010000001", "patient123")
+        st, appts = call("GET", "/v1/patient/appointments", token=tok, clinic="c1")
+        a = appts["items"][0]
+        call("PUT", f"/v1/patient/appointments/{a['id']}/questionnaire",
+             {"values": {"complaints": "болит горло", "allergies": "пенициллин"}}, token=tok, clinic="c1")
+        doc_phone = {11: "77020000001", 12: "77020000002"}[a["doctor"]["id"]]
+        dtok, _ = login(doc_phone, "doctor123")
+        st, b = call("GET", f"/v1/doctor/appointments/{a['id']}/ai-brief", token=dtok, clinic="c1")
+        self.assertEqual(st, 200, b)
+        self.assertTrue(b["has_questionnaire"])
+        self.assertIn("пенициллин", " ".join(b["flags"]))
+        other = "77020000002" if doc_phone == "77020000001" else "77020000001"
+        otok, _ = login(other, "doctor123")
+        st, _ = call("GET", f"/v1/doctor/appointments/{a['id']}/ai-brief", token=otok, clinic="c1")
+        self.assertEqual(st, 404)

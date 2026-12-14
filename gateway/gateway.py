@@ -23,6 +23,7 @@ sys.path.insert(0, HERE)
 
 import pngs  # noqa: E402
 import templates_data as T  # noqa: E402
+import ai_triage  # noqa: E402
 from mydoc_client import MisError, MyDocClient  # noqa: E402
 from store import Store, gen_password, sha, verify_password  # noqa: E402
 
@@ -674,6 +675,54 @@ def r_p_doctors(ctx):
     if "items" not in cur:
         return {"ready": False, "items": []}
     return {"ready": True, "items": cur["items"]}
+
+
+def r_p_ai_triage(ctx):
+    """ИИ-навигатор: жалоба → специальность из каталога клиники → реальные врачи с ближайшей записью."""
+    scope(ctx, "patient", any_link_ok=True)
+    text = str(ctx.body.get("text") or "").strip()
+    if len(text) < 3:
+        raise HttpError(422, "empty", "Опишите, что беспокоит")
+    key = f"ai:{ctx.account['id']}"
+    if DB.too_many(key, 20, 3600):
+        raise HttpError(429, "too_many_attempts", "Слишком много запросов. Попробуйте через час")
+    DB.hit(key)
+    warm_catalog(ctx.clinic)
+    for _ in range(50):  # каталог собирается из МИС в фоне; обычно он уже готов
+        if "items" in (_catalog.get(ctx.clinic) or {}):
+            break
+        time.sleep(0.5)
+    items = (_catalog.get(ctx.clinic) or {}).get("items") or []
+    specs = sorted({d["position"] for d in items})
+    res = ai_triage.triage(text, specs) if specs else {"specialty": None, "reason": "", "urgent": ai_triage.is_urgent(text),
+                                                         "prepare": [], "source": "rules"}
+    docs = [d for d in items if d["position"] == res.get("specialty")]
+    docs.sort(key=lambda d: min([x.get("first_date") or "9999" for x in d["services"]] or ["9999"]))
+    ctx.audit("ai_triage", res.get("source"))  # текст жалобы в журнал не пишем
+    return {**res, "doctors": docs[:5]}
+
+
+def r_d_ai_brief(ctx):
+    """ИИ-подготовка врача к приёму по анкете пациента."""
+    scope(ctx, "doctor")
+    rec = doctor_record(ctx, ctx.params["id"])
+    key = f"aib:{ctx.account['id']}"
+    if DB.too_many(key, 60, 3600):
+        raise HttpError(429, "too_many_attempts", "Слишком много запросов. Попробуйте позже")
+    DB.hit(key)
+    qn = DB.one("SELECT values_json FROM questionnaires WHERE clinic_id=? AND journal_id=?", (ctx.clinic, int(rec["id"])))
+    answers = json.loads(qn["values_json"]) if qn else {}
+    smap = services_map(ctx.clinic)
+    service = ", ".join(smap.get(int(d["service_id"]), {}).get("name", "") for d in rec.get("details", []))
+    hist = []
+    try:
+        for r in journal(ctx.clinic, patient_id=int(rec["patient_id"])):
+            if int(r["id"]) != int(rec["id"]):
+                hist += [smap.get(int(d["service_id"]), {}).get("name", "") for d in r.get("details", [])]
+    except HttpError:
+        pass
+    ctx.audit("ai_brief", str(rec["id"]))
+    return ai_triage.brief(answers, service, [h for h in hist if h])
 
 
 def ensure_patient_card(ctx):
@@ -1602,6 +1651,8 @@ ROUTES = [
     ("GET", r"/v1/patient/profile", r_p_profile, True),
     ("GET", r"/v1/patient/booking/services", r_p_booking_services, True),
     ("GET", r"/v1/patient/doctors", r_p_doctors, True),
+    ("POST", r"/v1/patient/ai/triage", r_p_ai_triage, True),
+    ("GET", r"/v1/doctor/appointments/(?P<id>\d+)/ai-brief", r_d_ai_brief, True),
     ("GET", r"/v1/patient/booking/staff", r_p_booking_staff, True),
     ("GET", r"/v1/patient/booking/slots", r_p_booking_slots, True),
     ("POST", r"/v1/patient/appointments", r_p_appointment_create, True),
@@ -1909,7 +1960,8 @@ def seed_accounts():
         acc = DB.ensure_account(phone)
         DB.set_password(acc["id"], pw)
         found = []
-        if len(parts) >= 4 and parts[2] == "doctor":
+        want = parts[2] if len(parts) >= 3 else ""
+        if want == "doctor" and len(parts) >= 4 and parts[3].strip().isdigit():
             for cid in CFG.clients:
                 DB.link(acc["id"], cid, "doctor", int(parts[3]))
                 found.append(f"{cid}:врач")
@@ -1923,9 +1975,13 @@ def seed_accounts():
                 except HttpError:
                     continue
                 for u in staff:
-                    if phone in (phone_or_none(u.get("username")), phone_or_none(u.get("phone"))):
+                    if phone in (phone_or_none(u.get("username")), phone_or_none(u.get("phone")),
+                                 phone_or_none(u.get("login")), phone_or_none(u.get("mobile"))):
                         DB.link(acc["id"], cid, "doctor", int(u["id"]))
                         found.append(f"{cid}:врач")
+                if want == "doctor" and not any(f.startswith(cid + ":врач") for f in found):
+                    # логин врача не совпал с телефоном: печатаем сотрудников, чтобы выбрать id (ФИО — не данные пациентов)
+                    print(f"Сотрудники {cid}: " + "; ".join(f"{u['id']} {u.get('fullname', '')}" for u in staff[:200]))
         print(f"Учётка …{phone[-4:]}: {', '.join(found) or 'в МИС не найдена — укажите «телефон:пароль:doctor:id»'}")
 
 

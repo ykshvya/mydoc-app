@@ -58,6 +58,8 @@ export default function DoctorVisitScreen({ route, navigation }: any) {
         </Card>
       ) : null}
 
+      <AiBrief id={a.id} />
+
       <Section>Приём</Section>
       {a.protocol_status === 'signed' || state === 'done' ? (
         <Button title="Открыть подписанный протокол" kind="secondary" onPress={() => navigation.navigate('ProtocolEditor', { appointment: a })} />
@@ -72,5 +74,50 @@ export default function DoctorVisitScreen({ route, navigation }: any) {
       )}
       <KV k="Источник записи" v={a.from_app ? 'мобильное приложение' : 'регистратура / сайт'} />
     </Screen>
+  );
+}
+
+interface Brief { summary: string; ask: string[]; flags: string[]; source: 'ai' | 'rules'; has_questionnaire: boolean }
+
+// ИИ-подготовка к приёму: суть жалоб, что уточнить, на что обратить внимание — по анкете пациента
+function AiBrief({ id }: { id: number }) {
+  const [b, setB] = useState<Brief | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [e, setE] = useState<string | null>(null);
+  const load = async () => {
+    setBusy(true); setE(null);
+    try { setB(await api<Brief>('GET', `/v1/doctor/appointments/${id}/ai-brief`)); } catch (x) { setE(errorText(x)); } finally { setBusy(false); }
+  };
+  return (
+    <Card style={{ borderColor: C.primary, borderWidth: 1.5 }}>
+      <Row style={{ gap: 8 }}>
+        <Icon name="sparkles" size={20} color={C.primary} />
+        <T bold>ИИ-подготовка к приёму</T>
+      </Row>
+      {!b ? (
+        <>
+          <T small sub style={{ marginTop: 4 }}>Коротко о жалобах, что уточнить и на что обратить внимание — по анкете пациента</T>
+          {e ? <T small style={{ color: C.danger, marginTop: S.s }}>{e}</T> : null}
+          <Button title="Подготовить" icon="sparkles" small kind="secondary" loading={busy} onPress={load} style={{ marginTop: S.m }} />
+        </>
+      ) : (
+        <>
+          <T style={{ marginTop: S.s }}>{b.summary}</T>
+          {b.flags.length ? (
+            <>
+              <Text style={{ fontSize: F.small, fontWeight: '800', color: C.brandText, marginTop: S.m }}>Обратить внимание</Text>
+              {b.flags.map((x, i) => <T key={i} small style={{ marginTop: 4, color: C.brandText }}>• {x}</T>)}
+            </>
+          ) : null}
+          {b.ask.length ? (
+            <>
+              <Text style={{ fontSize: F.small, fontWeight: '800', color: C.text, marginTop: S.m }}>Уточнить у пациента</Text>
+              {b.ask.map((x, i) => <T key={i} small style={{ marginTop: 4 }}>• {x}</T>)}
+            </>
+          ) : null}
+          <T small sub style={{ marginTop: S.m }}>{b.source === 'ai' ? 'Сформировано ИИ, решение принимает врач' : 'Собрано из анкеты'}</T>
+        </>
+      )}
+    </Card>
   );
 }
