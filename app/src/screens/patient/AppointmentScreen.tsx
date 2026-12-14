@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { api, errorText } from '../../api/client';
 import { Appointment, MedFile } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { Gallery, GlowCard, PulseLine, statusTone } from '../../components/common';
 import { useNoScreenshots } from '../../security/AppLock';
-import { Badge, Button, Card, ErrorBox, Icon, KV, Loader, Row, Screen, Section, T } from '../../ui/components';
+import { Badge, Button, Card, ErrorBox, Icon, KV, Loader, Row, Screen, Section, T, tap } from '../../ui/components';
 import { C, F, num, R, S } from '../../ui/theme';
 import { fmtDate, fmtTime, money } from '../../utils/format';
 import { showAlert } from '../../platform/dialog';
-import { openUrl } from '../../platform/openUrl';
+import { openExternal, openUrl } from '../../platform/openUrl';
 
 export default function AppointmentScreen({ route, navigation }: any) {
   useNoScreenshots();
@@ -105,6 +105,14 @@ export default function AppointmentScreen({ route, navigation }: any) {
       </GlowCard>
 
       {upcoming ? (
+        <View style={st.quick}>
+          <Quick icon="calendar-outline" label="В календарь" onPress={() => openExternal(calendarUrl(a))} />
+          <Quick icon="navigate-outline" label="Маршрут" onPress={() => openExternal(routeUrl(a))} />
+          <Quick icon="share-outline" label="Поделиться" onPress={() => Share.share({ message: shareText(a) }).catch(() => undefined)} />
+        </View>
+      ) : null}
+
+      {upcoming ? (
         <>
           <Card>
             <Text style={st.stepsTitle}>Перед приёмом</Text>
@@ -167,6 +175,9 @@ function Step({ done, title, sub, last }: { done?: boolean; title: string; sub: 
 }
 
 const st = StyleSheet.create({
+  quick: { flexDirection: 'row', gap: S.s, marginBottom: S.m },
+  qBtn: { flex: 1, minWidth: 0, height: 72, borderRadius: R.m + 2, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  qText: { fontSize: F.tiny, fontWeight: '700', color: C.text },
   booked: { flexDirection: 'row', gap: S.m, alignItems: 'center', backgroundColor: C.primarySoft, borderRadius: R.l, padding: S.l, marginBottom: S.m },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: S.m, paddingHorizontal: S.xl, paddingTop: S.xl, paddingBottom: S.s },
   label: { fontSize: F.small + 1, fontWeight: '700', color: C.sub },
@@ -180,3 +191,39 @@ const st = StyleSheet.create({
   stepTitle: { fontSize: F.body, fontWeight: '700', color: C.text },
   stepSub: { fontSize: F.small, color: C.sub, marginTop: 1, lineHeight: 19 },
 });
+
+function Quick({ icon, label, onPress }: { icon: string; label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }}
+               style={({ pressed }) => [st.qBtn, pressed && { opacity: 0.7 }]}>
+      <Icon name={icon} size={22} color={C.primary} />
+      <Text style={st.qText} numberOfLines={1} maxFontSizeMultiplier={1.2}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const utc = (iso: string) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, '');
+const place = (a: Appointment) => [a.clinic_name, a.branch.name, a.branch.address].filter(Boolean).join(', ');
+
+// Событие в Google/Apple-календаре по ссылке — без доступа приложения к календарю телефона
+function calendarUrl(a: Appointment) {
+  // URLSearchParams в React Native реализован не полностью — собираем строку сами
+  const q: Record<string, string> = {
+    action: 'TEMPLATE',
+    text: `Приём: ${a.services.map((x) => x.name).join(', ')}`,
+    dates: `${utc(a.start)}/${utc(a.end)}`,
+    details: `Врач: ${a.doctor.name}. Талон №${a.id}. Запись в приложении MyDoc.`,
+    location: place(a),
+  };
+  return 'https://calendar.google.com/calendar/render?' + Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+}
+
+// 2ГИС — самые подробные карты Казахстана
+function routeUrl(a: Appointment) {
+  return `https://2gis.kz/search/${encodeURIComponent(place(a))}`;
+}
+
+// Например, записали маму — отправить ей время и адрес в мессенджер
+function shareText(a: Appointment) {
+  return `Запись к врачу: ${fmtDate(a.start)}, ${fmtTime(a.start)}\n${a.doctor.name} — ${a.services.map((x) => x.name).join(', ')}\n${place(a)}\nТалон №${a.id}`;
+}

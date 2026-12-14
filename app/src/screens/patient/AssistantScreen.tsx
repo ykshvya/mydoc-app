@@ -5,7 +5,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { Button, ErrorBox, Icon, Screen, tap } from '../../ui/components';
 import { C, F, R, S } from '../../ui/theme';
 import { fmtShort, money } from '../../utils/format';
-import { openUrl } from '../../platform/openUrl';
+import { openExternal } from '../../platform/openUrl';
 
 interface Doc {
   id: number; name: string; position: string;
@@ -72,7 +72,7 @@ export default function AssistantScreen({ navigation }: any) {
             <View style={st.urgent}>
               <Text style={st.urgentTitle}>Это может быть неотложное состояние</Text>
               <Text style={st.urgentText}>Не ждите записи. Позвоните в скорую помощь или обратитесь в ближайший приёмный покой.</Text>
-              <Button title="Позвонить 103" icon="call" kind="danger" onPress={() => openUrl('tel:103')} style={{ marginTop: S.m }} />
+              <Button title="Позвонить 103" icon="call" kind="danger" onPress={() => openExternal('tel:103')} style={{ marginTop: S.m }} />
             </View>
           ) : null}
 
