@@ -195,6 +195,14 @@ def iso_day(v):
         return None
 
 
+def money_num(v):
+    """Сумма из МИС: число, «8000», «8000.00» или пусто → целые тенге."""
+    try:
+        return int(round(float(str(v).replace(",", ".").replace(" ", "")))) if v not in (None, "") else 0
+    except ValueError:
+        return 0
+
+
 def rec_time(rec, key):
     """В API MyDoc timefrom/timeto — полные unix-метки; в старом формате — время суток при дне day."""
     v = rec.get(key)
@@ -298,7 +306,7 @@ def appt_out(cid, rec, umap=None, smap=None, bmap=None, extra=True):
     bmap = bmap or {int(b["id"]): b for b in branches(cid)}
     sids = [int(d["service_id"]) for d in rec.get("details", [])]
     svcs = [{"id": s, "name": smap.get(s, {}).get("name", f"Услуга {s}"),
-             "cost": next((d.get("cost") for d in rec.get("details", []) if int(d["service_id"]) == s), None)} for s in sids]
+             "cost": next((money_num(d.get("cost")) for d in rec.get("details", []) if int(d["service_id"]) == s), None)} for s in sids]
     start = rec_start(rec)
     out = {
         "id": int(rec["id"]), "clinic_id": cid, "clinic_name": CFG.clinics[cid]["name"],
@@ -1000,13 +1008,27 @@ def r_p_documents(ctx):
     return {"items": files_for(ctx.clinic, ctx.mis_id)}
 
 
+def pay_date(v):
+    """Дата платежа для приложения в ISO: из unix-метки или строки МИС."""
+    if v in (None, ""):
+        return ""
+    if isinstance(v, (int, float)) or str(v).strip().isdigit():
+        return dt.datetime.fromtimestamp(int(v), TZ).isoformat()
+    sv = str(v).strip()
+    if re.match(r"\d{2}\.\d{2}\.\d{4}", sv):
+        d = parse_day(sv)
+        t = re.search(r"(\d{1,2}):(\d{2})", sv[10:])
+        return dt.datetime(d.year, d.month, d.day, int(t.group(1)) if t else 0, int(t.group(2)) if t else 0, tzinfo=TZ).isoformat()
+    return sv.replace(" ", "T")
+
+
 def r_p_payments(ctx):
     scope(ctx, "patient")
     pays = mis(client(ctx.clinic).list_all, "journalpayments", {"client_id": ctx.mis_id})
     paid_by_rec = {}
     for p in pays:
-        if int(p.get("status", 1)) == 1:
-            paid_by_rec[int(p.get("record_id") or 0)] = paid_by_rec.get(int(p.get("record_id") or 0), 0) + int(p["money"])
+        if int(float(p.get("status") or 1)) == 1:
+            paid_by_rec[int(p.get("record_id") or 0)] = paid_by_rec.get(int(p.get("record_id") or 0), 0) + money_num(p.get("money"))
     recs = journal(ctx.clinic, patient_id=ctx.mis_id)
     umap, smap = users_map(ctx.clinic), services_map(ctx.clinic)
     bmap = {int(b["id"]): b for b in branches(ctx.clinic)}
@@ -1018,8 +1040,9 @@ def r_p_payments(ctx):
         paid = paid_by_rec.get(a["id"], 0)
         if a["total_cost"] > paid and not a["past"]:
             due.append({"appointment": a, "amount": a["total_cost"] - paid})
-    history = [{"id": int(p["id"]), "amount": int(p["money"]), "date": str(p.get("date")), "record_id": p.get("record_id"),
-                "status": "оплачено" if int(p.get("status", 1)) == 1 else "отменено"} for p in pays]
+    history = [{"id": int(p["id"]), "amount": money_num(p.get("money")), "date": pay_date(p.get("date")),
+                "record_id": p.get("record_id"),
+                "status": "оплачено" if int(float(p.get("status") or 1)) == 1 else "отменено"} for p in pays]
     return {"due": due, "history": sorted(history, key=lambda x: x["date"], reverse=True)}
 
 
