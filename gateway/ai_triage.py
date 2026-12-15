@@ -141,18 +141,22 @@ LABELS = {"complaints": "Жалобы", "since_when": "Давность", "chron
           "medications": "Лекарства", "allergies": "Аллергии"}
 
 
-def brief(answers, service, history):
+def brief(answers, service, history, visits=()):
     """Подготовка врача к приёму по анкете. В модель — только ответы анкеты и названия прошлых услуг, без ФИО и ИИН."""
     filled = {k: str(v).strip()[:600] for k, v in (answers or {}).items() if k in LABELS and str(v or "").strip()}
     lines = [f"{LABELS[k]}: {v}" for k, v in filled.items()]
     res, source = None, "rules"
-    if filled:
+    visits = list(visits)
+    past = (f"Был(а) в клинике {len(visits)} раз(а), последний визит {visits[-1][0]}"
+            + (f" — {visits[-1][1]}" if visits[-1][1] else "")) if visits else "Первый визит в клинику"
+    if filled or service:
         system = ("Ты помогаешь врачу подготовиться к приёму. Не ставь диагноз и не назначай лечение. "
                   "По анкете пациента дай: summary — суть жалоб в 1-2 предложениях; ask — до 3 уточняющих вопросов "
                   "врача пациенту; flags — на что обратить внимание (аллергии, взаимодействие лекарств, тревожные "
                   "признаки), до 3 пунктов, пусто если нечего. Отвечай по-русски, коротко. "
                   "Только JSON: {\"summary\": \"…\", \"ask\": [\"…\"], \"flags\": [\"…\"]}")
-        user = f"Услуга: {service}\nПрошлые визиты: {', '.join(history[:8]) or 'нет'}\nАнкета:\n" + "\n".join(lines)
+        user = (f"Услуга: {service}\n{past}\nПрошлые услуги: {', '.join(history[:8]) or 'нет'}\nАнкета:\n"
+                + ("\n".join(lines) if lines else "не заполнена — подскажи, что спросить по этой услуге"))
         try:
             out = chat_json(system, user, max_tokens=500)
             if out and out.get("summary"):
@@ -175,7 +179,13 @@ def brief(answers, service, history):
             ask.append("Какие лекарства принимаете сейчас?")
         if not filled.get("allergies"):
             ask.append("Есть ли аллергия на лекарства?")
-        res = {"summary": filled.get("complaints") or "Пациент не заполнил анкету", "ask": ask[:3], "flags": flags[:3]}
+        if not filled:
+            ask = ["С какой целью пришли на приём, есть ли направление?", "Что беспокоит сейчас и как давно?",
+                   "Есть ли аллергия на лекарства?"]
+        summary = filled.get("complaints") or f"Анкета не заполнена. {past}."
+        if filled.get("complaints"):
+            summary += f" {past}."
+        res = {"summary": summary, "ask": ask[:3], "flags": flags[:3]}
     if is_urgent(" ".join(filled.values())):
         res["flags"] = ["Есть признаки возможного неотложного состояния — оцените в первую очередь"] + res["flags"][:2]
     res["source"] = source

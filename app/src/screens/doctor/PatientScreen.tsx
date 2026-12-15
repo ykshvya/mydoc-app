@@ -6,7 +6,7 @@ import { Gallery } from '../../components/common';
 import { useNoScreenshots } from '../../security/AppLock';
 import { Badge, Button, Card, Empty, ErrorBox, KV, Loader, Row, Screen, Section, Segmented, T, Title } from '../../ui/components';
 import { C, F, num, R, S } from '../../ui/theme';
-import { fmtDate, fmtShort, fmtTime } from '../../utils/format';
+import { fmtDate, fmtShort, fmtTime, yearsWord } from '../../utils/format';
 import { openExternal } from '../../platform/openUrl';
 
 interface History {
@@ -35,7 +35,7 @@ export default function PatientScreen({ route, navigation }: any) {
 
   return (
     <Screen>
-      <Title sub={`${p.age != null ? p.age + ' лет · ' : ''}${p.sex === 2 ? 'женский' : 'мужской'}`}>{p.fio}</Title>
+      <Title sub={`${p.age != null ? yearsWord(p.age) + ' · ' : ''}${p.sex === 2 ? 'женский' : 'мужской'}`}>{p.fio}</Title>
       <Card>
         <KV k="ИИН" v={p.iin} />
         <KV k="Дата рождения" v={p.dob} />
@@ -43,7 +43,7 @@ export default function PatientScreen({ route, navigation }: any) {
         <KV k="Адрес" v={p.address} />
         {p.phone ? (
           <Row style={{ gap: S.s, marginTop: S.m }}>
-            <Button title="Позвонить" kind="light" small icon="call-outline" style={{ flex: 1 }} onPress={() => openExternal(`tel:+${p.phone}`)} />
+            <Button title="Звонок" kind="light" small icon="call-outline" style={{ flex: 1 }} onPress={() => openExternal(`tel:+${p.phone}`)} />
             <Button title="WhatsApp" kind="light" small icon="logo-whatsapp" style={{ flex: 1 }} onPress={() => openExternal(`https://wa.me/${p.phone}`)} />
           </Row>
         ) : null}
@@ -51,7 +51,7 @@ export default function PatientScreen({ route, navigation }: any) {
       <Summary h={h} />
       <View style={{ marginTop: S.s }}>
         <Segmented value={tab} onChange={setTab} options={[
-          { value: 'records', label: `Заключения ${h.protocols.length + h.mis_records.length}` },
+          { value: 'records', label: h.protocols.length + h.mis_records.length ? `Заключения ${h.protocols.length + h.mis_records.length}` : 'Заключения' },
           { value: 'visits', label: `Визиты ${h.visits.length}` },
           { value: 'files', label: `Файлы ${h.files.length}` },
         ]} />
@@ -84,7 +84,7 @@ export default function PatientScreen({ route, navigation }: any) {
         <Card key={a.id}>
           <Row style={{ justifyContent: 'space-between' }}>
             <T bold>{fmtDate(a.start)}, {fmtTime(a.start)}</T>
-            <Badge label={a.cancelled ? 'отменена' : a.status} tone={a.cancelled ? 'danger' : 'neutral'} />
+            <Badge label={a.cancelled ? 'Отменена' : a.status} tone={a.cancelled ? 'danger' : 'neutral'} />
           </Row>
           <T sub small>{a.doctor.name} · {a.services.map((s) => s.name).join(', ')}</T>
         </Card>

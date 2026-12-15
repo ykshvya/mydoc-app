@@ -6,7 +6,7 @@ import { statusTone } from '../../components/common';
 import { useNoScreenshots } from '../../security/AppLock';
 import { Badge, Button, Card, Icon, KV, Row, Screen, Section, T } from '../../ui/components';
 import { C, F, S } from '../../ui/theme';
-import { fmtDate, fmtTime } from '../../utils/format';
+import { fmtDate, fmtTime, yearsWord } from '../../utils/format';
 import { showAlert } from '../../platform/dialog';
 
 interface Patient { id: number; fio: string; dob: string; age: number | null; sex: number; phone: string; iin: string }
@@ -46,7 +46,7 @@ export default function DoctorVisitScreen({ route, navigation }: any) {
       <Section>Пациент</Section>
       <Card onPress={() => navigation.navigate('Patient', { id: a.patient!.id })}>
         <T bold>{p?.fio || a.patient?.fio}</T>
-        {p ? <T sub small>{p.age != null ? `${p.age} лет · ` : ''}{p.sex === 2 ? 'жен.' : 'муж.'} · ИИН {p.iin}</T> : null}
+        {p ? <T sub small>{p.age != null ? `${yearsWord(p.age)} · ` : ''}{p.sex === 2 ? 'жен.' : 'муж.'} · ИИН {p.iin}</T> : null}
         {err ? <T small style={{ color: C.danger }}>{err}</T> : null}
         <T small style={{ color: C.primary, marginTop: S.s, fontWeight: '600' }}>Карточка и история обращений →</T>
       </Card>

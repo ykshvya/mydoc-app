@@ -25,6 +25,13 @@ export function fmtDate(iso: string) {
   return `${day} ${MONTHS[m - 1]}${y !== nowY ? ' ' + y : ''}, ${weekday(iso)}`;
 }
 
+// «1 год», «3 года», «61 год», «25 лет»
+export function yearsWord(n: number) {
+  const m10 = n % 10, m100 = n % 100;
+  const w = m10 === 1 && m100 !== 11 ? 'год' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'года' : 'лет';
+  return `${n} ${w}`;
+}
+
 export function fmtShort(iso: string) {
   const { m, day } = parts(iso);
   return `${day} ${MONTHS_SHORT[m - 1]}`;

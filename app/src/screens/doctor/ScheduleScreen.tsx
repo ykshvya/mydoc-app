@@ -26,7 +26,11 @@ export default function ScheduleScreen({ navigation }: any) {
   const hours = sch.data?.worktime.map((w) => `${fmtTime(w.from)}–${fmtTime(w.to)}`).join(', ');
   // «Сейчас» — первый за сегодня приём без подписанного протокола
   const gaps = freeWindows(sch.data?.worktime || [], active);
-  const nowId = day === todayKz() ? active.find((a) => a.protocol_status !== 'signed' && a.visit_state !== 'no_show')?.id : undefined;
+  // «Сейчас» — ближайший сегодняшний приём, который ещё не закончился и не закрыт протоколом
+  const nowTs = Date.now();
+  const nowId = day === todayKz()
+    ? active.find((a) => a.protocol_status !== 'signed' && a.visit_state !== 'no_show' && new Date(a.end).getTime() > nowTs - 15 * 60e3)?.id
+    : undefined;
 
   return (
     <Screen edges={['top']} refreshing={sch.loading} onRefresh={() => { sch.reload(); notes.reload(); }}>

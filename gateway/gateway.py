@@ -430,7 +430,14 @@ def me_payload(acc):
     roles = {"patient": [], "doctor": []}
     for l in links:
         if l["clinic_id"] in CFG.clinics:
-            roles[l["role"]].append({"clinic_id": l["clinic_id"], "clinic_name": CFG.clinics[l["clinic_id"]]["name"]})
+            item = {"clinic_id": l["clinic_id"], "clinic_name": CFG.clinics[l["clinic_id"]]["name"]}
+            if l["role"] == "doctor" and l["clinic_id"] in CFG.clients:
+                try:  # ФИО врача из МИС — для профиля; список сотрудников закэширован
+                    u = users_map(l["clinic_id"]).get(int(l["mis_id"]), {})
+                    item.update(name=u.get("fullname") or "", position=u.get("position") or "")
+                except HttpError:
+                    pass
+            roles[l["role"]].append(item)
     return {"account_id": acc["id"], "phone": acc["phone"], "roles": roles}
 
 
@@ -777,15 +784,20 @@ def r_d_ai_brief(ctx):
     answers = json.loads(qn["values_json"]) if qn else {}
     smap = services_map(ctx.clinic)
     service = ", ".join(smap.get(int(d["service_id"]), {}).get("name", "") for d in rec.get("details", []))
-    hist = []
+    hist, visits = [], []
     try:
         for r in journal(ctx.clinic, patient_id=int(rec["patient_id"])):
-            if int(r["id"]) != int(rec["id"]):
-                hist += [smap.get(int(d["service_id"]), {}).get("name", "") for d in r.get("details", [])]
+            if int(r["id"]) == int(rec["id"]) or int(float(r.get("rec_status") or 1)) == 0:
+                continue
+            names = [smap.get(int(d["service_id"]), {}).get("name", "") for d in r.get("details", [])]
+            hist += [n for n in names if n]
+            if rec_start(r) < now():
+                visits.append((rec_start(r), ", ".join(n for n in names if n)))
     except HttpError:
         pass
+    visits.sort()
     ctx.audit("ai_brief", str(rec["id"]))
-    return ai_triage.brief(answers, service, [h for h in hist if h])
+    return ai_triage.brief(answers, service, hist, [(d.strftime("%d.%m.%Y"), n) for d, n in visits])
 
 
 def ensure_patient_card(ctx):

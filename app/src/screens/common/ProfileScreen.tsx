@@ -18,7 +18,8 @@ export default function ProfileScreen({ navigation }: any) {
   const profile = useApi<{ fio: string; dob: string; phone: string; iin: string; address?: string }>(
     role === 'patient' ? '/v1/patient/profile' : null,
   );
-  const fio = profile.data?.fio;
+  const docRole: any = me?.roles.doctor?.[0];
+  const fio = doctor ? docRole?.name : profile.data?.fio;
   const cfg = useApi<{ demo: boolean }>('/v1/public/config');
 
   return (
