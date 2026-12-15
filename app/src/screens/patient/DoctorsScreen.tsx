@@ -80,9 +80,10 @@ export default function DoctorsScreen({ navigation }: any) {
       {items && items.length > 0 && shown.length === 0 ? <Empty icon="search-outline" title="Никого не нашли" text="Попробуйте другую специальность или услугу" /> : null}
 
       {shown.map((d) => {
+        const svcs = byRelevance(d);
         const prices = d.services.map((x) => x.cost || 0).filter(Boolean);
         const soonest = d.services.map((x) => x.first_date).filter(Boolean).sort()[0];
-        const first = d.services[0];
+        const first = svcs[0];
         return (
           <View key={d.id} style={st.card}>
             <View style={st.top}>
@@ -93,7 +94,7 @@ export default function DoctorsScreen({ navigation }: any) {
               </View>
             </View>
             <Text style={st.meta} numberOfLines={2}>{d.branches.map((b) => b.name).join(' · ')}</Text>
-            <Text style={st.meta} numberOfLines={2}>{d.services.slice(0, 3).map((x) => x.name).join(', ')}{d.services.length > 3 ? ` и ещё ${d.services.length - 3}` : ''}</Text>
+            <Text style={st.meta} numberOfLines={2}>{svcs.slice(0, 3).map((x) => x.name).join(', ')}{svcs.length > 3 ? ` и ещё ${svcs.length - 3}` : ''}</Text>
             <View style={st.bottom}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 {prices.length ? <Text style={st.price}>от {money(Math.min(...prices))}</Text> : null}
@@ -107,6 +108,21 @@ export default function DoctorsScreen({ navigation }: any) {
       })}
     </Screen>
   );
+}
+
+// Услуги по профилю врача — первыми (у гинеколога — консультация гинеколога), выезды на дом — в конце
+function byRelevance(d: Doc) {
+  const pos = d.position.toLowerCase().replace(/ё/g, 'е');
+  const stems = pos.split(/[^а-яa-z]+/).filter((w) => w.length > 3 && !['врач', 'специалист'].includes(w)).map((w) => w.slice(0, 5));
+  if (/узд|узи|ультразв/.test(pos)) stems.push('узи', 'скрин');
+  const score = (name: string) => {
+    const n = name.toLowerCase().replace(/ё/g, 'е');
+    let sc = stems.some((s) => n.includes(s)) ? 10 : 0;
+    if (/на дом|выезд|вызов/.test(n)) sc -= 5;
+    if (/консульт|при[её]м/.test(n)) sc += 1;
+    return sc;
+  };
+  return [...d.services].sort((a, b) => score(b.name) - score(a.name) || a.name.localeCompare(b.name));
 }
 
 function initials(name: string) {

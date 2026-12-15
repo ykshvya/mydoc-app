@@ -151,7 +151,7 @@ export function TicketCard({ a, onPress, onQuestionnaire, more }: {
           <View style={s.tMid}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={s.tDoctor} numberOfLines={2}>{a.doctor.name}</Text>
-              <Text style={s.tMeta} numberOfLines={1}>{a.services.map((x) => x.name).join(', ')}</Text>
+              <Text style={s.tMeta} numberOfLines={2}>{a.services.map((x) => x.name).join(', ')}</Text>
             </View>
             <View style={s.stub}>
               <Text style={s.stubLabel}>Талон</Text>
@@ -188,7 +188,7 @@ export function AppointmentCard({ a, onPress, showPatient }: { a: Appointment; o
       </View>
       <View style={s.apptBody}>
         <Text style={s.apptTitle} numberOfLines={1}>{title}</Text>
-        <Text style={s.apptSub} numberOfLines={1}>{a.services.map((x) => x.name).join(', ')}</Text>
+        <Text style={s.apptSub} numberOfLines={2}>{a.services.map((x) => x.name).join(', ')}</Text>
         <Row style={{ marginTop: 8, flexWrap: 'wrap', gap: 6 }}>
           <Badge label={a.cancelled ? 'Отменена' : a.status} tone={statusTone(a)} dot />
           {a.questionnaire_filled ? <Badge label="Анкета" tone="ok" /> : null}

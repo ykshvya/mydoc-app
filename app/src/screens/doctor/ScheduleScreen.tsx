@@ -92,7 +92,7 @@ export default function ScheduleScreen({ navigation }: any) {
                 <Text style={st.patient} numberOfLines={2}>{a.patient?.fio}</Text>
                 {now ? <Badge label="Сейчас" tone="ok" /> : null}
               </Row>
-              <Text style={st.service} numberOfLines={1}>
+              <Text style={st.service} numberOfLines={2}>
                 {signed ? 'Принят · протокол подписан' : a.services.map((x) => x.name).join(', ')}
               </Text>
               {!signed ? (

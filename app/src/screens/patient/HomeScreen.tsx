@@ -103,7 +103,7 @@ export default function HomeScreen({ navigation }: any) {
                   <Text style={[st.visits, { fontVariant: ['tabular-nums'] }]}>{visitsWord(d.count)}</Text>
                 </View>
                 <Text style={st.docName} numberOfLines={2}>{d.last.doctor.name}</Text>
-                <Text style={st.docSub} numberOfLines={1}>{d.last.services.map((x) => x.name).join(', ') || 'Приём'}</Text>
+                <Text style={[st.docSub, { minHeight: 36 }]} numberOfLines={2}>{d.last.services.map((x) => x.name).join(', ') || 'Приём'}</Text>
                 <Text style={st.docSub} numberOfLines={1}>Последний визит {fmtShort(d.last.start)}</Text>
                 <Button title="Записаться снова" kind="secondary" small style={{ marginTop: S.m }}
                         onPress={() => navigation.navigate('Booking', {
